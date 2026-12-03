@@ -1,0 +1,137 @@
+/* Ported from frontend/src/index.css — component primitives + animations. */
+
+@keyframes fadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scaleIn { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes shimmer { 0% { background-position: -400px 0; } 100% { background-position: 400px 0; } }
+@keyframes sheetFadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes sheetSlideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes sheetSlideDown { from { transform: translateY(0); } to { transform: translateY(100%); } }
+@keyframes toastIn { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.8); } }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+.anim-fade { animation: fadeIn 0.3s ease both; }
+/* App pages do not animate in (UI overhaul): the entrance classes are inert. */
+.anim-scale { animation: none; }
+
+.stagger > * { animation: none; }
+.stagger > *:nth-child(1) { animation-delay: 0.02s; }
+.stagger > *:nth-child(2) { animation-delay: 0.06s; }
+.stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.stagger > *:nth-child(4) { animation-delay: 0.14s; }
+.stagger > *:nth-child(5) { animation-delay: 0.18s; }
+.stagger > *:nth-child(6) { animation-delay: 0.22s; }
+.stagger > *:nth-child(7) { animation-delay: 0.26s; }
+.stagger > *:nth-child(8) { animation-delay: 0.3s; }
+.stagger > *:nth-child(n+9) { animation-delay: 0.34s; }
+
+/* Entrance animations are decorative — honour a reduced-motion request by
+   showing the final state immediately. `both` fill-mode leaves these elements
+   at opacity 0 before they run, so the animation must be cancelled AND the
+   end state restored. Must stay below the .stagger rules above: equal
+   specificity, so the later declaration is the one that wins. */
+@media (prefers-reduced-motion: reduce) {
+  .anim-fade, .anim-scale, .stagger > * {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── Press, shake, rise: the three micro-interactions everything shares ──
+   `.press` is the click: 0.97 on :active, released faster than it was
+   pressed. Hover lift is gated to a real pointer so touch never gets a
+   phantom hover. `.ui-btn` is the Button primitive's class (its colours are
+   inline, so only transform lives here). `.shake` is the error nudge, once.
+   `.rise` is a list item entering, staggered by --i. */
+/* No will-change here. It used to sit on `.press, .ui-btn` — every button on
+   the site — which promotes each one to its own compositor layer and holds it
+   there for the life of the page. MDN is explicit that it is not a permanent
+   optimisation: applied broadly it costs memory and can make rendering worse
+   than leaving it off. A 0.97 scale on :active needs no help. */
+.press, .ui-btn {
+  transition: transform var(--m-press) var(--ease-out);
+}
+.press:active, .ui-btn:active:not(:disabled) { transform: scale(var(--press-scale)); transition-duration: 80ms; }
+.press--sm:active { transform: scale(var(--press-scale-sm)); }
+.ui-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Checkbox: the box tints, the mark draws in with a small overshoot. */
+.ui-check { transition: background-color var(--m-press) var(--ease-out), border-color var(--m-press) var(--ease-out), transform var(--m-press) var(--ease-out); }
+.ui-check[data-checked] { transform: scale(1); }
+label:active .ui-check { transform: scale(0.9); }
+@keyframes check-in { from { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.15); opacity: 1; } to { transform: scale(1); } }
+.ui-check__mark { animation: check-in 240ms var(--ease-out) both; }
+@media (prefers-reduced-motion: reduce) { .ui-check__mark { animation: none; } .ui-check { transition: none; } }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(3px); }
+}
+.shake { animation: shake 320ms var(--ease-out) both; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+.rise { animation: rise 360ms var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .press, .ui-btn { transition: none; }
+  .press:active, .ui-btn:active:not(:disabled), .ui-btn:hover:not(:disabled) { transform: none; }
+  .shake { animation: none; }
+  .rise { animation: none; opacity: 1; transform: none; }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, var(--paper-2) 0%, var(--paper-3) 40%, var(--paper-2) 80%);
+  background-size: 800px 100%;
+  animation: shimmer 1.6s infinite linear;
+  border-radius: 8px;
+}
+
+/* Flat card: a solid fill and a hairline. No blur, no top-edge sheen, no lift
+   on hover — the border and the fill carry the state instead. */
+.card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  transition: border-color var(--m-ui) var(--ease-out),
+              background-color var(--m-ui) var(--ease-out);
+}
+.card.hover:hover {
+  border-color: var(--border-strong);
+  background-color: var(--surface-2);
+}
+.container-md { max-width: 768px; margin: 0 auto; padding: 0 16px; }
+.container-lg { max-width: 1024px; margin: 0 auto; padding: 0 16px; }
+.container-xl { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+@media (min-width: 640px) {
+  .container-md, .container-lg, .container-xl { padding: 0 24px; }
+}
+
+.companies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+  width: 100%;
+  max-width: 100%;
+}
+.companies-grid > * { min-width: 0; max-width: 100%; }
+@media (max-width: 639px) { .companies-grid { gap: 12px; } }
+
+.jd-boilerplate-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: transparent; border: 1px solid var(--border);
+  border-radius: 8px; padding: 6px 12px;
+  color: var(--ink-muted); font-family: inherit; font-size: 0.82rem;
+  cursor: pointer; margin: 14px 0;
+}
+.jd-boilerplate-toggle:hover { background: var(--paper-2); color: var(--ink); }
+
+.has-bottom-nav { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+
+.orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.5; pointer-events: none; }

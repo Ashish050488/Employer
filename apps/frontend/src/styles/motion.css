@@ -1,0 +1,151 @@
+/* FILE: src/styles/motion.css
+   The interaction vocabulary: how things respond to a cursor, a press, a
+   keyboard, and arriving on screen.
+
+   WHY THIS FILE EXISTS. Motion was defined per surface — the landing had one
+   curve, the board another, individual components hardcoded their own
+   durations. Each was fine alone; together they read as a template, because
+   nothing moved in the same voice twice. These classes are the shared voice,
+   and they take their numbers from the tokens in theme-tokens.css rather than
+   inventing new ones.
+
+   THE RULES
+   1. Animate transform and opacity only. Those are composited; width, height,
+      top and box-shadow are not, and animating them drops frames on the
+      2 GB box this runs on.
+   2. A press must feel instant (90ms). Hover can take 150ms. Arrival can take
+      320ms. Nothing interactive goes slower.
+   3. Everything here is an enhancement. Remove the JavaScript, remove the
+      animation support, and every element is still in its final readable
+      state — nothing waits on an observer to become visible.
+   4. All of it collapses under prefers-reduced-motion at the end of the file. */
+
+/* ── Press ──────────────────────────────────────────────────────────────
+   The single most under-used interaction on the web. A control that visibly
+   gives under the cursor feels physical; one that only changes colour feels
+   like a picture of a control. */
+.m-press {
+  transition: transform var(--m-hover) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.m-press:active { transform: scale(var(--press-scale)); transition-duration: var(--m-press); }
+.m-press--sm:active { transform: scale(var(--press-scale-sm)); }
+
+/* ── Lift ───────────────────────────────────────────────────────────────
+   For cards and anything that behaves like a target. The shadow is on a
+   pseudo-element so the card itself animates transform only — animating
+   box-shadow directly repaints the whole card on every frame. */
+.m-lift {
+  position: relative;
+  transition:
+    transform var(--m-hover) var(--ease-out),
+    border-color var(--m-hover) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+.m-lift::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: var(--shadow-md);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--m-hover) var(--ease-out);
+}
+.m-lift:hover { transform: translateY(var(--lift-y)); }
+.m-lift:hover::after { opacity: 1; }
+.m-lift:active { transform: translateY(0) scale(var(--press-scale)); transition-duration: var(--m-press); }
+
+/* ── Underline that draws itself ────────────────────────────────────────
+   A link that grows its own rule reads as deliberate where a colour swap
+   reads as a default. background-size animates on the compositor. */
+.m-underline {
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: 0% 1px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  transition: background-size var(--m-hover) var(--ease-out);
+}
+.m-underline:hover,
+.m-underline:focus-visible { background-size: 100% 1px; }
+
+/* ── Arrow nudge ────────────────────────────────────────────────────────
+   On any control whose label implies direction. */
+.m-nudge__icon { display: inline-block; transition: transform var(--m-hover) var(--ease-out); }
+.m-nudge:hover .m-nudge__icon { transform: translateX(3px); }
+.m-nudge--back:hover .m-nudge__icon { transform: translateX(-3px); }
+
+/* ── Focus ──────────────────────────────────────────────────────────────
+   One visible focus state everywhere, and only for keyboard users. A focus
+   ring that animates in is easier to locate than one that blinks on. */
+.m-focus:focus-visible,
+a:focus-visible,
+button:focus-visible,
+[role='button']:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  transition: box-shadow var(--m-press) var(--ease-out);
+}
+
+/* ── Arrival ────────────────────────────────────────────────────────────
+   COMPLETE AT REST. The element's resting state is visible; the keyframe
+   starts from a small offset and lands on that same state. If the animation
+   never runs — unsupported, reduced motion, JavaScript off — the page simply
+   renders finished. Nothing here is opacity:0 waiting for an observer. */
+@media (prefers-reduced-motion: no-preference) {
+  .m-rise { animation: m-rise var(--m-enter) var(--ease-out) both; }
+  .m-fade { animation: m-fade var(--m-enter) var(--ease-out) both; }
+
+  /* Stagger: a list that arrives together reads as one block; one that
+     arrives in sequence reads as a list. Six steps is enough — beyond that
+     the last item waits too long to be worth it. */
+  .m-stagger > *:nth-child(1) { animation-delay: calc(var(--stagger) * 0); }
+  .m-stagger > *:nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+  .m-stagger > *:nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  .m-stagger > *:nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  .m-stagger > *:nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+  .m-stagger > *:nth-child(n + 6) { animation-delay: calc(var(--stagger) * 5); }
+}
+
+@keyframes m-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes m-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ── Skeleton shimmer ───────────────────────────────────────────────────
+   A loading state that moves tells the reader the page is working. A static
+   grey block tells them it is broken. */
+.m-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-2);
+  border-radius: 8px;
+}
+.m-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--accent-soft), transparent);
+  animation: m-shimmer 1.4s var(--ease-in-out) infinite;
+}
+@keyframes m-shimmer { to { transform: translateX(100%); } }
+
+/* ── Reduced motion ─────────────────────────────────────────────────────
+   Not "no transitions" — 1ms, so transitionend still fires and any code
+   waiting on it does not hang. The shimmer keeps running because a still
+   skeleton is indistinguishable from a failed load, but it is slowed right
+   down and loses its travel. */
+@media (prefers-reduced-motion: reduce) {
+  .m-press, .m-lift, .m-lift::after, .m-underline, .m-nudge__icon, .m-focus {
+    transition-duration: 1ms !important;
+  }
+  .m-press:active, .m-lift:active, .m-lift:hover { transform: none !important; }
+  .m-rise, .m-fade { animation: none !important; }
+  .m-skeleton::after { animation-duration: 3s; }
+}

@@ -1,0 +1,160 @@
+/* FILE: src/styles/home.css
+   Guest landing page (/) — scoped design tokens for the "ink and canvas"
+   surface. Ink ground, one warm ember accent, colour otherwise only from real
+   company logos and the aurora behind the hero. Controls and their five
+   interaction states live in home-controls.css; the hero, the spine and the
+   remaining sections each have their own file.
+
+   EVERY NUMBER IS DECLARED HERE. Nothing downstream invents a size, a radius,
+   a duration or an easing curve — it reads one of these.
+
+   Design contract:
+   - GROUND    — #09090B. Ember (#E86A3C) is a SIGNAL, never a decoration: it
+                 marks live data and one primary action per screen.
+   - TYPE      — serif = statements, mono = machine data + labels, sans = prose.
+   - LINES     — hairlines carry structure; only interactive cards get outlines.
+   - RHYTHM    — section padding VARIES (160/56/56/128/96/96/128) so the page
+                 has fast and slow moments. Rightfit's uniform 112px is the
+                 monotony we are deliberately not copying.
+   - SUSPENSE  — the landing states what happens, it does not hand over the
+                 product. No search box, no job list: those live behind /jobs. */
+
+.hm-root {
+  color-scheme: dark;
+
+  /* ── Ground + ink ─────────────────────────────────────────────────── */
+  --paper: #09090B;
+  --paper-2: #0E0E10;
+  --paper-3: #141417;
+  /* Surface #131316 is the reference system's card layer — one tonal step
+     up from the canvas. Depth is tonal, never a drop shadow. */
+  --surface: #131316;
+  --surface-solid: #131316;
+  --surface-2: #1A1A1E;
+  --surface-raised: #131316;
+  --surface-sunken: #070708;
+  --ink: #F5F4F1;
+  --ink-2: #D6D5D0;
+  --ink-muted: #97968F;
+  --ink-faint: #5E5D58;
+  --text-primary: #F5F4F1;
+  --text-secondary: #97968F;
+
+  /* ── Hairlines ────────────────────────────────────────────────────── */
+  --border: rgba(255, 255, 255, 0.07);
+  --border-mid: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.20);
+  --border-loud: rgba(255, 255, 255, 0.38);
+
+  /* ── The one hue. Signal only. ────────────────────────────────────────
+     The landing used to run its own ember (#E86A3C) while the app ran
+     indigo, so the product had two accents and the landing did not look
+     like the thing it was selling. Both are the same indigo now — the dark
+     tone, since this surface is always dark: 7.28:1 on the ground. */
+  --accent: #8B95F2;
+  --accent-hover: #A5B4FC;
+  --accent-soft: rgba(139, 149, 242, 0.14);
+  --accent-mid: rgba(139, 149, 242, 0.42);
+  --primary: var(--accent);
+  --primary-hover: var(--accent-hover);
+  --primary-soft: var(--accent-soft);
+  --link: var(--accent);
+  --success: var(--ink);
+  --success-soft: rgba(255, 255, 255, 0.08);
+  --info: var(--accent);
+  --info-soft: var(--accent-soft);
+  --text-on-accent: #09090B;
+  --text-inverse: #09090B;
+  --glass-bg: #09090B;
+  --glass-stroke: rgba(255, 255, 255, 0.07);
+  --highlight-edge: none;
+
+  /* ── Type scale (px) ──────────────────────────────────────────────── */
+  --t-display-1: clamp(44px, 6.6vw, 86px);
+  --t-display-2: clamp(32px, 4.4vw, 56px);
+  --t-display-3: clamp(26px, 3vw, 38px);
+  --t-title-lg: 24px;
+  --t-title: 20px;
+  --t-body-lg: 17px;
+  --t-body: 15px;
+  --t-body-sm: 13.5px;
+  --t-label: 11px;
+  --t-label-sm: 10px;
+
+  /* ── Spacing scale (px) ───────────────────────────────────────────── */
+  --s-1: 4px;   --s-2: 8px;   --s-3: 12px;  --s-4: 16px;
+  --s-5: 24px;  --s-6: 32px;  --s-7: 48px;  --s-8: 64px;
+  --s-9: 96px;  --s-10: 128px; --s-11: 160px;
+
+  /* ── Radius + control heights (px) ────────────────────────────────── */
+  --r-sm: 8px; --r-md: 12px; --r-lg: 16px; --r-xl: 24px; --r-pill: 999px;
+  --h-control-sm: 36px; --h-control-md: 44px; --h-control-lg: 54px;
+
+  /* ── Motion. One family: 140 / 240 / 400ms on a single premium curve. */
+  --m-fast: 140ms;
+  --m-base: 240ms;
+  --m-slow: 400ms;
+  /* Both now point at the shared curves in theme-tokens.css. The landing used
+     to carry its own ease and press curve, which is why it moved in a
+     different voice from the job board and the blog. */
+  --ease: var(--ease-out);
+
+  /* ── Elevation ────────────────────────────────────────────────────── */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4), 0 2px 8px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.45), 0 16px 40px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55), 0 32px 80px rgba(0, 0, 0, 0.45);
+  --focus-ring: 0 0 0 3px rgba(255, 255, 255, 0.25);
+  --measure: 1200px;
+
+  background: var(--paper);
+  color: var(--ink);
+}
+/* Only the full-page landing takes over the viewport; a masthead is a band. */
+.hm-root { min-height: 100dvh; display: flex; flex-direction: column; }
+.hm-root ::selection { background: var(--ember-soft); color: var(--ink); }
+
+/* ── Faces ──────────────────────────────────────────────────────────────
+   The Tailwind @theme aliases (--font-serif / --font-mono) are pruned as
+   unused by Tailwind v4 and resolve to nothing at runtime, so these name the
+   next/font variables directly. `.font-display` in base.css has the same bug
+   site-wide — a Commit 0 fix. */
+.hm-root {
+  /* DM Sans is the landing's prose face (Monochrome Editorial system). */
+  font-family: var(--font-dm-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+.hm-mono {
+  font-family: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+/* Instrument Serif, and — per the reference system — ALWAYS italic for a
+   statement. The roman cut is only ever used for big numbers. */
+.hm-serif {
+  font-family: var(--font-instrument-serif), 'Iowan Old Style', Georgia, ui-serif, serif;
+  font-style: italic; font-weight: 400;
+  font-feature-settings: 'liga', 'kern';
+}
+.hm-serif--roman { font-style: normal; }
+
+/* ── Layout atoms ───────────────────────────────────────────────────── */
+.hm-section { padding-left: var(--s-5); padding-right: var(--s-5); }
+.hm-wrap { width: 100%; max-width: var(--measure); margin: 0 auto; }
+
+.hm-eyebrow {
+  font-size: var(--t-label); text-transform: uppercase; letter-spacing: 0.16em;
+  color: var(--ink-muted);
+}
+.hm-heading {
+  font-size: var(--t-display-3); font-weight: 400; line-height: 1.05;
+  letter-spacing: -0.03em; color: var(--ink);
+}
+.hm-lede {
+  font-size: var(--t-body-lg); line-height: 1.6; color: var(--ink-muted);
+  max-width: 52ch; text-wrap: pretty;
+}
+.hm-section-head {
+  display: flex; align-items: flex-end; justify-content: space-between;
+  gap: var(--s-4); margin-bottom: var(--s-6);
+  padding-bottom: var(--s-4); border-bottom: 1px solid var(--border);
+}
+

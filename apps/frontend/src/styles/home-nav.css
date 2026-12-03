@@ -1,0 +1,176 @@
+/* FILE: src/styles/home-nav.css
+   The landing chrome, rebuilt.
+
+   WHAT WAS WRONG
+   The old nav was a 68px bar with a translucent fill and a border, pinned to
+   the top from the first pixel — the same header shipped by every job board
+   and most of the web. It also fought the hero: a filled bar with a hard rule
+   across it cuts the page in two before the reader has seen anything.
+
+   THE IDEA
+   The nav has two states and visibly travels between them.
+     At rest  — weightless. No fill, no border, no shadow. The hero runs
+                clean to the top of the window and the nav floats on it.
+     Scrolled — it contracts into a capsule: narrower, shorter, rounded all
+                the way, blurred, hairlined, lifted off the page.
+   The morph is the point. It tells you the page has moved without a progress
+   meter duplicating the scrollbar, and it reads as one object changing shape
+   rather than a bar that merely gained a background.
+
+   HOW IT STAYS SMOOTH
+   The capsule is a pseudo-element behind the content, so the fill, the radius,
+   the blur and the shadow all animate on a layer of their own and never touch
+   the text. Only the inner rail's max-width and height change, inside a flex
+   row of six children — contained, and nothing below the nav reflows, because
+   the nav is sticky and its outer height is fixed.
+
+   iPHONE: padded by env(safe-area-inset-*), so under the dynamic island the
+   brand and links start below the sensor housing. On a normal tab the insets
+   are 0 and nothing changes. */
+
+.hm-nav {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-nav);
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  /* Deliberately bare. Everything visible is on the capsule below, so the
+     nav can be invisible over the hero and solid over the content. */
+  background: transparent;
+  border: 0;
+}
+
+.hm-nav__inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-6);
+  height: 80px;
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 0 var(--s-5);
+  transition:
+    height var(--m-enter) var(--ease-reveal),
+    max-width var(--m-enter) var(--ease-reveal),
+    padding var(--m-enter) var(--ease-reveal);
+}
+
+/* The capsule. Its own layer, so the blur and shadow never repaint the text
+   sitting on top of it. */
+.hm-nav__inner::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+  transition:
+    inset var(--m-enter) var(--ease-reveal),
+    border-radius var(--m-enter) var(--ease-reveal),
+    border-color var(--m-enter) var(--ease-out),
+    background-color var(--m-enter) var(--ease-out),
+    box-shadow var(--m-enter) var(--ease-out),
+    backdrop-filter var(--m-enter) var(--ease-out);
+}
+
+.hm-nav--scrolled .hm-nav__inner {
+  height: 62px;
+  max-width: 1120px;
+  padding: 0 var(--s-4) 0 var(--s-5);
+}
+.hm-nav--scrolled .hm-nav__inner::before {
+  inset: 7px 0;
+  border-radius: 999px;
+  border-color: rgba(255, 255, 255, 0.085);
+  background: rgba(13, 13, 16, 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  box-shadow: 0 14px 44px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* ── Brand ─────────────────────────────────────────────────────────────
+   The wordmark retracts into the monogram as the capsule closes, so the
+   nav loses width from the inside instead of just squeezing its padding. */
+.hm-nav__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+  text-decoration: none;
+  color: var(--ink);
+  flex-shrink: 0;
+}
+.hm-nav__word {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  /* max-width rather than display:none, so it slides shut instead of
+     disappearing between frames. */
+  max-width: 160px;
+  overflow: hidden;
+  white-space: nowrap;
+  opacity: 1;
+  transition:
+    max-width var(--m-enter) var(--ease-reveal),
+    opacity var(--m-hover) var(--ease-out),
+    margin-left var(--m-enter) var(--ease-reveal);
+}
+.hm-nav--scrolled .hm-nav__word {
+  max-width: 0;
+  opacity: 0;
+  margin-left: calc(var(--s-3) * -1);
+}
+
+.hm-nav__links { display: flex; align-items: center; gap: var(--s-6); margin-left: var(--s-5); }
+.hm-nav__spacer { flex: 1; }
+
+.hm-nav__signin {
+  font-size: var(--t-label);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+  text-decoration: none;
+  transition: color var(--m-ui) var(--ease-out);
+}
+.hm-nav__signin:hover { color: var(--ink); }
+.hm-nav__signin:active { color: var(--ink-2); }
+.hm-nav__signin:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; border-radius: var(--r-sm); }
+
+/* ── Phones ────────────────────────────────────────────────────────────
+   The capsule still forms, just tighter. The links stay: they are the only
+   way between the four landing pages. "Sign in" folds away because the
+   pill beside it covers the same intent. */
+@media (max-width: 767px) {
+  .hm-nav__inner { height: 60px; gap: var(--s-3); padding: 0 var(--s-4); }
+  .hm-nav--scrolled .hm-nav__inner { height: 54px; max-width: none; padding: 0 var(--s-3) 0 var(--s-4); }
+  .hm-nav--scrolled .hm-nav__inner::before { inset: 5px 8px; }
+  .hm-nav__word { display: none; }
+  .hm-nav__links { gap: var(--s-4); margin-left: var(--s-1); overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .hm-nav__links::-webkit-scrollbar { display: none; }
+  .hm-nav__link { white-space: nowrap; font-size: 10.5px; }
+  .hm-nav__signin { display: none; }
+  .hm-nav .hm-pill--sm { height: 34px; padding: 0 14px; font-size: 12.5px; }
+}
+
+/* The morph is decorative; the two states are not. Under reduced motion the
+   nav still gains its capsule, it just arrives without travelling. */
+@media (prefers-reduced-motion: reduce) {
+  .hm-nav__inner,
+  .hm-nav__inner::before,
+  .hm-nav__word { transition-duration: 1ms !important; }
+}
+
+/* ── Footer links: same five states as every other quiet link ─────────── */
+.hm-footer__link {
+  font-size: var(--t-label-sm); text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--ink-muted); text-decoration: none;
+  background: none; border: none; padding: 0; cursor: pointer;
+  transition: color var(--m-ui) var(--ease-out);
+}
+.hm-footer__link:hover { color: var(--ink); }
+.hm-footer__link:active { color: var(--ink-2); }
+.hm-footer__link:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; border-radius: var(--r-sm); }
+.hm-footer__link[aria-disabled="true"] { opacity: 0.38; cursor: not-allowed; pointer-events: none; }

@@ -1,0 +1,162 @@
+/* FILE: src/styles/board.css
+   Interaction states for the app chrome and the job board. Inline styles own
+   every static value; this file owns only what inline cannot — hover, focus,
+   selection, the glass recipe and motion. State changes ease over 160ms so a
+   hover never flickers; pages rise in over 320ms; nothing else animates. */
+
+/* ── Motion ────────────────────────────────────────────────────────────
+   One easing, three durations. Every interactive element eases colour,
+   border, background, shadow and transform; a route's page rises 10px into
+   place. All of it is off under prefers-reduced-motion. */
+html { scroll-behavior: smooth; }
+a, button, [role="button"], input, select, textarea, summary {
+  transition: color var(--m-hover) var(--ease-out), background-color var(--m-hover) var(--ease-out),
+              border-color var(--m-hover) var(--ease-out), box-shadow var(--m-hover) var(--ease-out),
+              opacity var(--m-hover) var(--ease-out), transform var(--m-hover) var(--ease-out);
+}
+@keyframes pageRise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.page-enter { animation: pageRise 320ms var(--ease-out) both; }
+button:not(:disabled):active, [role="button"]:not([aria-disabled="true"]):active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  a, button, [role="button"], input, select, textarea, summary { transition: none; }
+  .page-enter { animation: none; }
+  button:not(:disabled):active { transform: none; }
+}
+
+/* ── Ambient ground ────────────────────────────────────────────────────
+   Glass needs something behind it to blur. Two very soft radial washes —
+   one warm, one indigo, both near-invisible — sit fixed behind every app
+   page (seeker, employer, admin, apply, public profile) at one intensity,
+   so every audience shares the same quiet ground. */
+.app-ambient {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(60% 50% at 12% 0%, color-mix(in srgb, var(--thread-amber) 8%, transparent), transparent 70%),
+    radial-gradient(55% 45% at 90% 100%, color-mix(in srgb, var(--thread-indigo) 10%, transparent), transparent 70%);
+}
+/* A plain pane, for anything that is not a Card: a solid fill and a hairline.
+   The class is still called .glass because ~40 files name it; the glass itself
+   is gone. It used to carry a 24px backdrop blur, lifted saturation, two
+   gradient "lights", three inset sheens and a 60px drop shadow — depth that
+   read as a 3D sheet floating over the page, blurred whatever sat behind it,
+   and cost a repaint on every scroll. Opaque is also simply easier to read. */
+.glass {
+  position: relative;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+}
+.glass--strong { background-color: var(--surface-raised); }
+
+/* ── App footer ────────────────────────────────────────────────────────
+   Pitch + Navigate + Legal side by side; the two link columns pair up
+   under the pitch on narrow screens. */
+.app-footer__grid { display: grid; gap: 32px; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+@media (max-width: 767px) {
+  .app-footer__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-footer__grid > :first-child { grid-column: 1 / -1; }
+}
+
+/* ── App nav ───────────────────────────────────────────────────────────── */
+.an-nav { position: relative; }
+/* The ink thread: the one place colour is allowed in the chrome. */
+.an-nav::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -3px; height: 3px;
+  background: var(--thread-gradient);
+}
+.an-link { position: relative; transition: color var(--m-ui) var(--ease-out), transform var(--m-press) var(--ease-out); }
+.an-link:hover { color: var(--ink); }
+.an-link:active { transform: scale(var(--press-scale)); }
+/* The underline is always there, scaled to nothing; the current page grows it
+   from the middle and a hover on any other link shows a faint version. */
+.an-link::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: -2px; height: 2px; border-radius: 2px;
+  background: var(--ink); transform: scaleX(0); transform-origin: center; opacity: 0.35;
+  transition: transform 260ms var(--ease-out), opacity var(--m-ui) var(--ease-out);
+}
+.an-link:hover::after { transform: scaleX(1); }
+.an-link[aria-current="page"]::after { transform: scaleX(1); opacity: 1; }
+.an-util:active, .an-solid:active { transform: scale(var(--press-scale)); }
+.an-util { transition: background var(--m-hover) ease, color var(--m-hover) ease; }
+.an-util:hover { background: var(--paper-2); color: var(--ink); }
+.an-solid:hover { background: var(--accent-hover); }
+
+/* ── Board controls ────────────────────────────────────────────────────── */
+.jb-search:focus { border-color: var(--border-strong); box-shadow: var(--focus-ring); }
+.jb-search::placeholder { color: var(--ink-faint); }
+.jb-chip { transition: border-color var(--m-ui) var(--ease-out), color var(--m-ui) var(--ease-out), background-color var(--m-ui) var(--ease-out), transform var(--m-press) var(--ease-out); }
+.jb-chip:hover { border-color: var(--border-strong); color: var(--ink); }
+.jb-chip:active { transform: scale(var(--press-scale)); }
+.jb-chip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.jb-sort:hover { border-color: var(--border-strong); color: var(--ink); }
+
+/* Filter panels: glass over the canvas; option hover is the next surface up. */
+.jb-panel {}
+.jb-option { transition: background-color var(--m-ui) var(--ease-out), transform var(--m-press) var(--ease-out); --stagger: 22ms; }
+.jb-option:hover, .jb-option:focus-visible { background: var(--surface-3); outline: none; }
+.jb-option:active { transform: scale(0.985); }
+/* The selected option's indigo edge grows in from the middle. */
+.jb-option::before {
+  content: ''; position: absolute; left: 0; top: 7px; bottom: 7px; width: 2px; border-radius: 2px;
+  background: var(--thread-indigo); transform: scaleY(0); transition: transform var(--m-ui) var(--ease-out);
+}
+.jb-option--selected::before { transform: scaleY(1); }
+/* The trigger's chevron turns while its panel is open. */
+.jb-chip__chev { transition: transform var(--m-ui) var(--ease-out); }
+/* The label crossfades when the chip's value changes (keyed span remounts). */
+@keyframes jb-label-in { from { opacity: 0; transform: translateY(3px); } }
+.jb-chip__label { display: inline-block; animation: jb-label-in 200ms var(--ease-out) both; }
+/* A picked option flashes indigo-soft and presses before the list closes. */
+.jb-option--picked { background: var(--accent-soft) !important; transform: scale(0.97); transition-duration: 60ms; }
+.jb-option--picked::before { transform: scaleY(1); }
+/* Long lists scroll smoothly and fade at the edges so "more below" is visible. */
+.jb-panel { scroll-behavior: smooth; scroll-padding: 8px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 12px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 12px), transparent 100%); }
+.jb-chip[aria-expanded="true"] .jb-chip__chev { transform: rotate(180deg); }
+.jb-chip[aria-expanded="true"] { background: var(--paper-2); }
+@media (prefers-reduced-motion: reduce) { .jb-option::before, .jb-chip__chev { transition: none; } }
+
+/* Link cards (company page, today picks): hover lifts the pane. */
+.jb-link-card { transition: border-color var(--m-hover) ease, background-color var(--m-hover) ease, transform var(--m-hover) var(--ease-out), box-shadow var(--m-hover) ease; }
+.jb-link-card:hover { border-color: var(--border-strong) !important; background-color: var(--glass-strong) !important; box-shadow: var(--shadow-sm); }
+@media (prefers-reduced-motion: reduce) { .jb-link-card:hover { transform: none; } }
+
+/* Sticky sidebar (employer settings): the ink thread runs down its right edge as a seam. */
+@media (min-width: 1024px) {
+  .ws-side { position: sticky; }
+  .ws-side::after {
+    content: ''; position: absolute; top: 24px; bottom: 24px; right: -17px; width: 1px;
+    background: linear-gradient(180deg, var(--thread-amber), var(--thread-indigo));
+    opacity: 0.7;
+  }
+}
+.ws-link { transition: color var(--m-hover) ease, background var(--m-hover) ease; }
+.ws-link:hover { color: var(--ink); background: var(--accent-soft); }
+
+/* ── Detail panel ──────────────────────────────────────────────────────── */
+.jb-icon-btn { transition: background var(--m-hover) ease, color var(--m-hover) ease; }
+.jb-icon-btn:hover { background: var(--paper-2); color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .an-link, .an-util, .jb-chip, .jb-icon-btn { transition: none; }
+}
+
+/* ── Employer chrome ───────────────────────────────────────────────────── */
+.eb-crumb { transition: color var(--m-hover) ease; }
+.eb-crumb:hover { color: var(--ink); }
+.tbl-row { transition: background var(--m-hover) ease; }
+.tbl-row:hover { background: var(--accent-soft); }
+
+/* ── Posting workspace (pipeline, ranked, applicant, calendar) ─────────── */
+.eb-row { transition: background var(--m-hover) ease; }
+.eb-row:hover { background: var(--accent-soft); }
+.pipeline-card { transition: border-color var(--m-hover) ease, background var(--m-hover) ease; }
+.pipeline-card:hover { border-color: var(--border-strong) !important; background: var(--glass-strong) !important; box-shadow: var(--shadow-sm); }
+.cal-cell { transition: background var(--m-hover) ease; }
+.cal-cell:not(:disabled):hover { background: var(--accent-soft); }
+.eb-pill { transition: border-color var(--m-hover) ease, color var(--m-hover) ease; }
+.eb-pill[aria-pressed="false"]:hover { border-color: var(--border-strong); color: var(--ink); }
+.eb-search:focus { border-color: var(--border-strong); box-shadow: var(--focus-ring); outline: none; }
+.eb-search::placeholder { color: var(--ink-faint); }

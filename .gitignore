@@ -1,0 +1,11 @@
+node_modules
+.next
+dist
+.turbo
+.claude
+.vscode
+.env
+.env.local
+*.tsbuildinfo
+*.log
+.tools

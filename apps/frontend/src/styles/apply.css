@@ -1,0 +1,232 @@
+/* FILE: src/styles/apply.css
+   Layout, density and sticky-bar styling for the public apply page.
+
+   The two-column breakpoint lives HERE, as a real media query, and nowhere else.
+   It used to be a JS branch (useViewport + a 900px constant) that swapped between
+   two different JSX trees — which remounted the whole form on a resize across the
+   boundary, throwing away staged uploads and typed state. One DOM tree plus a
+   media query cannot do that. Do not reintroduce a width hook on this page. */
+
+.apply-page {
+  --apply-two-column-min: 900px;
+}
+
+/* ── Grid ──────────────────────────────────────────────────────────────────
+   Mobile-first: below 900px this is a single column and the source order (job
+   content, then form) IS the visual order. No `order` tricks — a stacked apply
+   page must read top to bottom the way it is written. */
+.apply-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* STACKED ORDER: form first, job description second.
+   A candidate who opened this page on a phone has usually already decided to
+   apply — they read the JD wherever they found the link. Making them scroll past
+   500 words to reach the first input taxes the one action the page exists for.
+   `order` reorders the visual flow only; the DOM, tab order and FormData are
+   untouched, so this is not a second tree and cannot remount the form (the bug
+   the JS width branch used to cause). Above 900px both columns are visible at
+   once and order is irrelevant, so the rule simply stops applying. */
+.apply-jd-column {
+  min-width: 0;
+  order: 2;
+}
+
+.apply-form-column {
+  order: 1;
+}
+
+/* A grid child defaults to min-width: auto, which means "never shrink below my
+   content". One unbroken 200-character token in a job description is therefore
+   enough to push this column past its track, overlap the form column and put a
+   horizontal scrollbar on the whole page. min-width: 0 lets the column shrink;
+   overflow-wrap then breaks the token instead of overflowing.
+
+   `anywhere` rather than `break-word`: both break the token, but `anywhere`
+   also lets the intrinsic min-content width shrink, which is what actually
+   stops the grid track from being sized by the unbreakable string. */
+.apply-jd-description {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word; /* fallback for engines without `anywhere` */
+}
+
+/* Sticky is DISABLED below the breakpoint. In a stacked layout a sticky JD
+   column pins itself over the form and traps the scroll. */
+.apply-form-column {
+  min-width: 0;
+}
+
+@media (min-width: 900px) {
+  .apply-grid {
+    grid-template-columns: minmax(0, 1.5fr) minmax(360px, 1fr);
+    gap: 32px;
+  }
+
+  /* Two visible columns — the JD belongs on the left, where it is written. */
+  .apply-jd-column { order: 1; }
+
+  .apply-form-column {
+    order: 2;
+    position: sticky;
+    top: 20px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+  }
+}
+
+/* ── Density ───────────────────────────────────────────────────────────────
+   Scoped to .apply-page so the shared Input/Textarea primitives are untouched
+   everywhere else in the app. !important is required because the primitives
+   apply `fieldBaseStyle` inline, and an inline style beats any selector. This
+   is the least invasive way to restyle one page's density.
+
+   EXCLUDED on purpose: [type='file'], [type='checkbox'] and every button. The
+   dropzone and the submit button are touch targets and are NOT shrunk. */
+.apply-page input:not([type='file']):not([type='checkbox']):not([type='radio']) {
+  height: 36px !important;
+  padding: 8px 10px !important;
+}
+
+.apply-page textarea {
+  padding: 8px 10px !important;
+}
+
+/* ── Fieldsets ─────────────────────────────────────────────────────────────
+   Real <fieldset>/<legend>, so the grouping is ANNOUNCED, not merely drawn.
+   The browser default border/margin/padding is stripped; the legend is
+   restyled into a small uppercase label. */
+.apply-fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0; /* fieldsets refuse to shrink in a flex/grid child without this */
+}
+
+.apply-legend {
+  padding: 0;
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-bottom: 10px;
+}
+
+/* 14px between fields inside a group, 24px between groups. */
+.apply-field-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.apply-group-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* ── Assignment submission card ────────────────────────────────────────────
+   The highest-value block on an assignment posting, so it is the one thing in
+   the form card that carries a surface of its own. */
+.apply-submission-card {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  border-left: 2px solid var(--thread-indigo);
+  border-radius: 10px;
+  padding: 20px;
+}
+
+/* ── Progress indicator ────────────────────────────────────────────────────*/
+.apply-progress-track {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.apply-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--thread-gradient);
+  transition: width var(--m-ui) ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apply-progress-fill {
+    transition: none;
+  }
+}
+
+.apply-progress-label {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  margin-top: 8px;
+}
+
+/* ── Sticky apply bar ──────────────────────────────────────────────────────
+   Desktop and mobile both. z-index is var(--z-sticky) — deliberately below
+   the dropdown, sheet, overlay and modal tiers, so an open dialog always covers it. */
+.apply-sticky-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  background: var(--glass-strong);
+box-shadow: var(--shadow-xs);
+  border-top: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+}
+
+.apply-sticky-title {
+  display: none; /* mobile: the title is already on screen; the button is what matters */
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-instrument-serif), var(--font-source-serif), Georgia, serif;
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .apply-sticky-title {
+    display: block;
+  }
+}
+
+.apply-sticky-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  min-width: 0;
+}
+
+.apply-sticky-reason {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  min-width: 0;
+}
+
+/* The bar overlays the bottom of the page; without this the last control in the
+   form can sit permanently underneath it. */
+.apply-page {
+  padding-bottom: calc(60px + env(safe-area-inset-bottom, 0px));
+}
