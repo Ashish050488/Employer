@@ -15,6 +15,7 @@ import { BRAND, COPY } from '../../theme/brand';
 const LINKS = [
   { href: '/#features', label: 'Features' },
   { href: '/#how', label: 'How it works' },
+  { href: '/harbor', label: 'Harbor tasks' },
 ] as const;
 
 export default function LandingNav() {

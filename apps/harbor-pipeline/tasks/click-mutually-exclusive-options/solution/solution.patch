@@ -1,0 +1,87 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..e556346 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -1374,6 +1374,9 @@ class Command:
+         for param in iter_params_for_processing(param_order, self.get_params(ctx)):
+             _, args = param.handle_parse_result(ctx, opts, args)
+ 
++        if not ctx.resilient_parsing:
++            self._validate_mutually_exclusive(ctx)
++
+         # We now have all parameters' values into `ctx.params`, but the data may contain
+         # the `UNSET` sentinel.
+         # Convert `UNSET` to `None` to ensure that the user doesn't see `UNSET`.
+@@ -1397,6 +1400,48 @@ class Command:
+         ctx._opt_prefixes.update(parser._opt_prefixes)
+         return args
+ 
++    def _validate_mutually_exclusive(self, ctx: Context) -> None:
++        params = [p for p in self.get_params(ctx) if p.name]
++        by_name = {p.name: p for p in params if p.name}
++        explicit_sources = {
++            ParameterSource.COMMANDLINE,
++            ParameterSource.ENVIRONMENT,
++            ParameterSource.PROMPT,
++        }
++
++        def _resolve_peer(ref: str) -> Parameter | None:
++            if ref in by_name:
++                return by_name[ref]
++            normalized = ref.lstrip("-").replace("-", "_")
++            if normalized in by_name:
++                return by_name[normalized]
++            for candidate in params:
++                if ref in candidate.opts or ref in candidate.secondary_opts:
++                    return candidate
++            return None
++
++        def _display_opt(param: Parameter) -> str:
++            return param.opts[0] if param.opts else (param.name or "option")
++
++        for param in params:
++            conflicts = getattr(param, "mutually_exclusive", ())
++            if not conflicts or not param.name:
++                continue
++            src = ctx.get_parameter_source(param.name)
++            if src not in explicit_sources:
++                continue
++            for ref in conflicts:
++                peer = _resolve_peer(ref)
++                if peer is None or peer is param or not peer.name:
++                    continue
++                peer_src = ctx.get_parameter_source(peer.name)
++                if peer_src in explicit_sources:
++                    raise UsageError(
++                        f"Illegal usage: {_display_opt(param)!r} is mutually exclusive "
++                        f"with {_display_opt(peer)!r}.",
++                        ctx=ctx,
++                    )
++
+     def invoke(self, ctx: Context) -> t.Any:
+         """Given a context, this invokes the attached callback (if it exists)
+         in the right way.
+@@ -2979,6 +3024,7 @@ class Option(Parameter):
+     show_default: bool | str | None
+     show_choices: bool
+     show_envvar: bool
++    mutually_exclusive: tuple[str, ...]
+ 
+     def __init__(
+         self,
+@@ -2999,6 +3045,7 @@ class Option(Parameter):
+         show_choices: bool = True,
+         show_envvar: bool = False,
+         deprecated: bool | str = False,
++        mutually_exclusive: cabc.Sequence[str] | None = None,
+         **attrs: t.Any,
+     ) -> None:
+         super().__init__(
+@@ -3053,6 +3100,7 @@ class Option(Parameter):
+         self.show_default = show_default
+         self.show_choices = show_choices
+         self.show_envvar = show_envvar
++        self.mutually_exclusive = tuple(mutually_exclusive or ())
+ 
+         # Phase 5: validate. Raises on illegal kwarg combinations.
+         self._validate(prompt, deprecated)

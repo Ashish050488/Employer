@@ -1,0 +1,166 @@
+diff --git a/src/click/__init__.py b/src/click/__init__.py
+index a34ab02..4ffb74d 100644
+--- a/src/click/__init__.py
++++ b/src/click/__init__.py
+@@ -56,6 +56,8 @@ from .termui import unstyle as unstyle
+ from .types import BOOL as BOOL
+ from .types import Choice as Choice
+ from .types import DateTime as DateTime
++from .types import Duration as Duration
++from .types import DURATION as DURATION
+ from .types import File as File
+ from .types import FLOAT as FLOAT
+ from .types import FloatRange as FloatRange
+diff --git a/src/click/types.py b/src/click/types.py
+index b6e98a9..b58d97a 100644
+--- a/src/click/types.py
++++ b/src/click/types.py
+@@ -9,6 +9,7 @@ import sys
+ import typing as t
+ import uuid
+ from datetime import datetime
++from datetime import timedelta
+ from gettext import gettext as _
+ from gettext import ngettext
+ 
+@@ -519,6 +520,130 @@ class DateTimeInfoDict(ParamTypeInfoDict):
+     formats: cabc.Sequence[str]
+ 
+ 
++class Duration(ParamType[timedelta]):
++    """Parse human-readable duration strings into :class:`datetime.timedelta`.
++
++    Supported units are ``ms`` (milliseconds), ``s`` (seconds), ``m`` (minutes),
++    ``h`` (hours), ``d`` (days), and ``w`` (weeks). Composite expressions such as
++    ``"1h30m"`` or ``"2d 4h"`` are summed together.
++
++    :param min_seconds: Minimum accepted duration in seconds (inclusive).
++    :param max_seconds: Maximum accepted duration in seconds (inclusive).
++    :param allow_negative: Allow a leading ``-`` sign for negative durations.
++    """
++
++    name = "duration"
++
++    _UNIT_SECONDS: dict[str, float] = {
++        "ms": 0.001,
++        "s": 1.0,
++        "m": 60.0,
++        "h": 3600.0,
++        "d": 86400.0,
++        "w": 604800.0,
++    }
++    _TOKEN_RE = None
++
++    def __init__(
++        self,
++        min_seconds: float | None = None,
++        max_seconds: float | None = None,
++        allow_negative: bool = False,
++    ) -> None:
++        if (
++            min_seconds is not None
++            and max_seconds is not None
++            and min_seconds > max_seconds
++        ):
++            raise ValueError("'min_seconds' cannot be greater than 'max_seconds'.")
++        self.min_seconds = min_seconds
++        self.max_seconds = max_seconds
++        self.allow_negative = allow_negative
++
++    def to_info_dict(self) -> dict[str, t.Any]:
++        info = super().to_info_dict()
++        info["min_seconds"] = self.min_seconds
++        info["max_seconds"] = self.max_seconds
++        info["allow_negative"] = self.allow_negative
++        return info
++
++    def get_metavar(self, param: Parameter, ctx: Context) -> str:
++        return "DURATION"
++
++    def convert(
++        self, value: t.Any, param: Parameter | None, ctx: Context | None
++    ) -> timedelta:
++        import re
++
++        if isinstance(value, timedelta):
++            result = value
++        elif isinstance(value, str):
++            raw = value.strip().lower()
++            if not raw:
++                self.fail(f"{value!r} is not a valid duration.", param, ctx)
++
++            sign = 1
++            if raw[0] in "+-":
++                if raw[0] == "-" and not self.allow_negative:
++                    self.fail(
++                        f"Negative duration {value!r} is not allowed.", param, ctx
++                    )
++                if raw[0] == "-":
++                    sign = -1
++                raw = raw[1:].strip()
++
++            if not raw:
++                self.fail(f"{value!r} is not a valid duration.", param, ctx)
++
++            token_re = re.compile(r"(\d+(?:\.\d+)?)\s*(ms|s|m|h|d|w)")
++            pos = 0
++            total_seconds = 0.0
++            matched = False
++
++            for match in token_re.finditer(raw):
++                between = raw[pos:match.start()]
++                if between.strip():
++                    self.fail(f"{value!r} is not a valid duration.", param, ctx)
++                amount = float(match.group(1))
++                unit = match.group(2)
++                total_seconds += amount * self._UNIT_SECONDS[unit]
++                pos = match.end()
++                matched = True
++
++            if not matched or raw[pos:].strip():
++                self.fail(f"{value!r} is not a valid duration.", param, ctx)
++
++            result = timedelta(seconds=sign * total_seconds)
++        else:
++            self.fail(f"{value!r} is not a valid duration.", param, ctx)
++
++        seconds = result.total_seconds()
++        if self.min_seconds is not None and seconds < self.min_seconds:
++            self.fail(
++                f"Duration {value!r} is shorter than minimum {self.min_seconds}s.",
++                param,
++                ctx,
++            )
++        if self.max_seconds is not None and seconds > self.max_seconds:
++            self.fail(
++                f"Duration {value!r} exceeds maximum {self.max_seconds}s.",
++                param,
++                ctx,
++            )
++        return result
++
++    def shell_complete(
++        self, ctx: Context, param: Parameter, incomplete: str
++    ) -> list[CompletionItem]:
++        from click.shell_completion import CompletionItem
++
++        suggestions = ["500ms", "5s", "30s", "5m", "1h", "24h"]
++        return [CompletionItem(item) for item in suggestions if item.startswith(incomplete)]
++
++    def __repr__(self) -> str:
++        return "Duration"
++
++
+ class DateTime(ParamType[datetime]):
+     """The DateTime type converts date strings into `datetime` objects.
+ 
+@@ -1429,6 +1554,9 @@ BOOL: t.Final[BoolParamType] = BoolParamType()
+ #: A UUID parameter.
+ UUID: t.Final[UUIDParameterType] = UUIDParameterType()
+ 
++#: A duration parameter.
++DURATION: t.Final[Duration] = Duration()
++
+ 
+ class OptionHelpExtra(t.TypedDict, total=False):
+     envvars: tuple[str, ...]

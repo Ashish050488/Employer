@@ -9,3 +9,9 @@ dist
 *.tsbuildinfo
 *.log
 .tools
+.venv
+__pycache__
+.pytest_cache
+*.pyc
+apps/harbor-pipeline/.cache
+apps/harbor-pipeline/jobs

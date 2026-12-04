@@ -1,0 +1,184 @@
+{
+  "generated_at": "2026-12-04T12:53:32.178982+00:00",
+  "foundation_repo": "pallets/click",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "execution_mode": "local-worktree",
+  "docker_available": false,
+  "repeat_trials": 2,
+  "total_tasks": 3,
+  "distinct_categories": [
+    "parsing",
+    "routing",
+    "types"
+  ],
+  "all_lint_passed": true,
+  "all_nop_zero": true,
+  "all_oracle_one": true,
+  "tasks": [
+    {
+      "slug": "click-duration-param-type",
+      "task_dir": "C:\\Users\\vriti\\Downloads\\Employer-master\\Employer-master\\apps\\harbor-pipeline\\tasks\\click-duration-param-type",
+      "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+      "category": "types",
+      "difficulty": "medium",
+      "lint_passed": true,
+      "lint_errors": [],
+      "nop_runs": [
+        {
+          "agent": "nop",
+          "trial_index": 1,
+          "reward": 0.0,
+          "regression_passed": true,
+          "feature_passed": 0,
+          "feature_total": 5,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        },
+        {
+          "agent": "nop",
+          "trial_index": 2,
+          "reward": 0.0,
+          "regression_passed": true,
+          "feature_passed": 0,
+          "feature_total": 5,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        }
+      ],
+      "oracle_runs": [
+        {
+          "agent": "oracle",
+          "trial_index": 1,
+          "reward": 1.0,
+          "regression_passed": true,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        },
+        {
+          "agent": "oracle",
+          "trial_index": 2,
+          "reward": 1.0,
+          "regression_passed": true,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        }
+      ],
+      "repeatable_nop_zero": true,
+      "repeatable_oracle_one": true
+    },
+    {
+      "slug": "click-group-command-aliases",
+      "task_dir": "C:\\Users\\vriti\\Downloads\\Employer-master\\Employer-master\\apps\\harbor-pipeline\\tasks\\click-group-command-aliases",
+      "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+      "category": "routing",
+      "difficulty": "medium",
+      "lint_passed": true,
+      "lint_errors": [],
+      "nop_runs": [
+        {
+          "agent": "nop",
+          "trial_index": 1,
+          "reward": 0.0,
+          "regression_passed": true,
+          "feature_passed": 0,
+          "feature_total": 3,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        },
+        {
+          "agent": "nop",
+          "trial_index": 2,
+          "reward": 0.0,
+          "regression_passed": true,
+          "feature_passed": 0,
+          "feature_total": 3,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        }
+      ],
+      "oracle_runs": [
+        {
+          "agent": "oracle",
+          "trial_index": 1,
+          "reward": 1.0,
+          "regression_passed": true,
+          "feature_passed": 3,
+          "feature_total": 3,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        },
+        {
+          "agent": "oracle",
+          "trial_index": 2,
+          "reward": 1.0,
+          "regression_passed": true,
+          "feature_passed": 3,
+          "feature_total": 3,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        }
+      ],
+      "repeatable_nop_zero": true,
+      "repeatable_oracle_one": true
+    },
+    {
+      "slug": "click-mutually-exclusive-options",
+      "task_dir": "C:\\Users\\vriti\\Downloads\\Employer-master\\Employer-master\\apps\\harbor-pipeline\\tasks\\click-mutually-exclusive-options",
+      "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+      "category": "parsing",
+      "difficulty": "medium",
+      "lint_passed": true,
+      "lint_errors": [],
+      "nop_runs": [
+        {
+          "agent": "nop",
+          "trial_index": 1,
+          "reward": 0.0,
+          "regression_passed": true,
+          "feature_passed": 0,
+          "feature_total": 4,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        },
+        {
+          "agent": "nop",
+          "trial_index": 2,
+          "reward": 0.0,
+          "regression_passed": true,
+          "feature_passed": 0,
+          "feature_total": 4,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        }
+      ],
+      "oracle_runs": [
+        {
+          "agent": "oracle",
+          "trial_index": 1,
+          "reward": 1.0,
+          "regression_passed": true,
+          "feature_passed": 4,
+          "feature_total": 4,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        },
+        {
+          "agent": "oracle",
+          "trial_index": 2,
+          "reward": 1.0,
+          "regression_passed": true,
+          "feature_passed": 4,
+          "feature_total": 4,
+          "passed_expectation": true,
+          "mode": "local-worktree"
+        }
+      ],
+      "repeatable_nop_zero": true,
+      "repeatable_oracle_one": true
+    }
+  ]
+}

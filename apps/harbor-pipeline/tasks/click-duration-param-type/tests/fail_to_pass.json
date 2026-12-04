@@ -1,0 +1,7 @@
+[
+  "tests/test_feature_duration.py::test_duration_basic_and_composite_units",
+  "tests/test_feature_duration.py::test_duration_bounds_and_negative_handling",
+  "tests/test_feature_duration.py::test_duration_allow_negative_and_passthrough",
+  "tests/test_feature_duration.py::test_duration_invalid_inputs_and_constructor_validation",
+  "tests/test_feature_duration.py::test_duration_metadata_and_shell_complete"
+]
