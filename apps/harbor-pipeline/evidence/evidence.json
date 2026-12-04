@@ -1,9 +1,9 @@
 {
-  "generated_at": "2026-12-04T12:53:32.178982+00:00",
+  "generated_at": "2026-12-04T15:18:01.326665+00:00",
   "foundation_repo": "pallets/click",
   "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
-  "execution_mode": "local-worktree",
-  "docker_available": false,
+  "execution_mode": "harbor-docker",
+  "docker_available": true,
   "repeat_trials": 2,
   "total_tasks": 3,
   "distinct_categories": [
@@ -28,21 +28,21 @@
           "agent": "nop",
           "trial_index": 1,
           "reward": 0.0,
-          "regression_passed": true,
-          "feature_passed": 0,
-          "feature_total": 5,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         },
         {
           "agent": "nop",
           "trial_index": 2,
           "reward": 0.0,
-          "regression_passed": true,
-          "feature_passed": 0,
-          "feature_total": 5,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         }
       ],
       "oracle_runs": [
@@ -50,21 +50,21 @@
           "agent": "oracle",
           "trial_index": 1,
           "reward": 1.0,
-          "regression_passed": true,
-          "feature_passed": 5,
-          "feature_total": 5,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         },
         {
           "agent": "oracle",
           "trial_index": 2,
           "reward": 1.0,
-          "regression_passed": true,
-          "feature_passed": 5,
-          "feature_total": 5,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         }
       ],
       "repeatable_nop_zero": true,
@@ -83,21 +83,21 @@
           "agent": "nop",
           "trial_index": 1,
           "reward": 0.0,
-          "regression_passed": true,
-          "feature_passed": 0,
-          "feature_total": 3,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         },
         {
           "agent": "nop",
           "trial_index": 2,
           "reward": 0.0,
-          "regression_passed": true,
-          "feature_passed": 0,
-          "feature_total": 3,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         }
       ],
       "oracle_runs": [
@@ -105,21 +105,21 @@
           "agent": "oracle",
           "trial_index": 1,
           "reward": 1.0,
-          "regression_passed": true,
-          "feature_passed": 3,
-          "feature_total": 3,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         },
         {
           "agent": "oracle",
           "trial_index": 2,
           "reward": 1.0,
-          "regression_passed": true,
-          "feature_passed": 3,
-          "feature_total": 3,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         }
       ],
       "repeatable_nop_zero": true,
@@ -138,21 +138,21 @@
           "agent": "nop",
           "trial_index": 1,
           "reward": 0.0,
-          "regression_passed": true,
-          "feature_passed": 0,
-          "feature_total": 4,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         },
         {
           "agent": "nop",
           "trial_index": 2,
           "reward": 0.0,
-          "regression_passed": true,
-          "feature_passed": 0,
-          "feature_total": 4,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         }
       ],
       "oracle_runs": [
@@ -160,21 +160,21 @@
           "agent": "oracle",
           "trial_index": 1,
           "reward": 1.0,
-          "regression_passed": true,
-          "feature_passed": 4,
-          "feature_total": 4,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         },
         {
           "agent": "oracle",
           "trial_index": 2,
           "reward": 1.0,
-          "regression_passed": true,
-          "feature_passed": 4,
-          "feature_total": 4,
+          "regression_passed": null,
+          "feature_passed": null,
+          "feature_total": null,
           "passed_expectation": true,
-          "mode": "local-worktree"
+          "mode": "harbor-docker"
         }
       ],
       "repeatable_nop_zero": true,

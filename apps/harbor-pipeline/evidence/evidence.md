@@ -2,7 +2,7 @@
 
 - **Foundation Repo**: `pallets/click`
 - **Base Commit**: `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`
-- **Execution Mode**: `local-worktree`
+- **Execution Mode**: `harbor-docker`
 - **Repeat Trials per Agent**: `2`
 - **Total Tasks**: `3`
 - **Distinct Categories**: `parsing, routing, types`
