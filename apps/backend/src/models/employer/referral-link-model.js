@@ -11,6 +11,7 @@
 import { randomBytes } from 'node:crypto';
 import { ObjectId } from 'mongodb';
 import { col } from '../../Db/connection.js';
+import { computeReferralMetrics } from '../../services/employer/referral-validators.js';
 
 const referralLinksCol = () => col('referral_links');
 
@@ -50,12 +51,18 @@ export async function ensureReferralLinkIndexes() {
  *
  * postingId null means a company-wide link.
  */
-export async function findOrCreateReferralLink({ companyId, postingId, employerUserId, referrerName }) {
+export async function findOrCreateReferralLink({
+  companyId, postingId, employerUserId, referrerName, expiresAt, maxUses,
+}) {
   const companyOid = toOid(companyId);
   const employerUserOid = toOid(employerUserId);
   if (!companyOid || !employerUserOid) throw new Error('findOrCreateReferralLink: invalid ids');
   const collection = await referralLinksCol();
   const now = new Date();
+
+  const limitUpdates = {};
+  if (expiresAt !== undefined) limitUpdates.expiresAt = expiresAt;
+  if (maxUses !== undefined) limitUpdates.maxUses = maxUses;
 
   return collection.findOneAndUpdate(
     { companyId: companyOid, postingId: toOid(postingId), employerUserId: employerUserOid },
@@ -68,12 +75,14 @@ export async function findOrCreateReferralLink({ companyId, postingId, employerU
         clickCount: 0,
         applicationCount: 0,
         isActive: true,
+        ...(expiresAt === undefined ? { expiresAt: null } : {}),
+        ...(maxUses === undefined ? { maxUses: null } : {}),
         createdAt: now,
       },
       // Cached off the employer user so the public page can say who referred the
       // candidate without joining to a private table. Refreshed on every share, so
       // a rename propagates the next time the person opens the panel.
-      $set: { referrerName: referrerName ?? null, updatedAt: now },
+      $set: { referrerName: referrerName ?? null, ...limitUpdates, updatedAt: now },
     },
     { upsert: true, returnDocument: 'after' },
   );
@@ -87,9 +96,16 @@ export async function findReferralLinkByToken(token) {
 }
 
 /** Fire-and-forget click counter. Never throws — a metric must not break a page. */
-export async function incrementReferralClickCount(token) {
+export async function incrementReferralClickCount(token, now = new Date()) {
   const collection = await referralLinksCol();
-  await collection.updateOne({ token, isActive: true }, { $inc: { clickCount: 1 } });
+  await collection.updateOne(
+    {
+      token,
+      isActive: true,
+      $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }],
+    },
+    { $inc: { clickCount: 1 } },
+  );
 }
 
 /** Attribution counter, bumped once an application is committed. */
@@ -129,8 +145,22 @@ export async function deactivateReferralLink(companyId, linkId) {
   );
 }
 
-/** Client-safe projection — ids as strings, no companyId. */
+/** Update expiry / maxUses limits on one referral link. Company-scoped. */
+export async function updateReferralLinkLimits(companyId, linkId, limits) {
+  const companyOid = toOid(companyId);
+  const linkOid = toOid(linkId);
+  if (!companyOid || !linkOid) return null;
+  const collection = await referralLinksCol();
+  return collection.findOneAndUpdate(
+    { _id: linkOid, companyId: companyOid },
+    { $set: { ...limits, updatedAt: new Date() } },
+    { returnDocument: 'after' },
+  );
+}
+
+/** Client-safe projection — ids as strings, no companyId, with conversion metrics. */
 export function toPublicReferralLink(doc) {
+  const metrics = computeReferralMetrics(doc);
   return {
     id: doc._id.toString(),
     token: doc.token,
@@ -140,6 +170,12 @@ export function toPublicReferralLink(doc) {
     clickCount: doc.clickCount ?? 0,
     applicationCount: doc.applicationCount ?? 0,
     isActive: doc.isActive !== false,
+    expiresAt: doc.expiresAt ?? null,
+    maxUses: doc.maxUses ?? null,
+    conversionRate: metrics.conversionRate,
+    remainingUses: metrics.remainingUses,
+    isExpired: metrics.isExpired,
+    isCapped: metrics.isCapped,
     createdAt: doc.createdAt,
   };
 }

@@ -17,11 +17,12 @@ import { trackEvent } from '@/lib/analytics-events';
 import { getFromRoute } from '@/lib/from-route';
 
 const MONO = 'var(--font-jetbrains-mono), ui-monospace, monospace';
+const HAS_GOOGLE_CLIENT_ID = Boolean(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim());
 const GOOGLE_ERROR_MESSAGE = 'Google sign-in failed. Please try again.';
 const NO_CREDENTIAL_MESSAGE = 'No sign-in credential was returned. Please try again.';
 
 export default function EmployerLogin() {
-  const { employerUser, isAuthenticating, loginError, login, clearLoginError } = useEmployer();
+  const { employerUser, isAuthenticating, loginError, login, loginDemo, clearLoginError } = useEmployer();
   const router = useRouter();
   const [googleError, setGoogleError] = useState<string | null>(null);
   // Post-login destination honours a safe internal ?next= (D_impl_ui5_2) — e.g. an
@@ -67,16 +68,36 @@ export default function EmployerLogin() {
           </p>
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'center', minHeight: 44 }}>
-          <GoogleLogin
-            onSuccess={(response) => handleSuccess(response.credential)}
-            onError={() => setGoogleError(GOOGLE_ERROR_MESSAGE)}
-            useOneTap={false}
-            theme="outline"
-            size="large"
-            width="320"
-          />
-        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            setGoogleError(null);
+            void loginDemo?.();
+          }}
+          style={{ display: 'flex', justifyContent: 'center' }}
+        >
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={isAuthenticating || !loginDemo}
+            style={{ width: '100%', maxWidth: 320, justifyContent: 'center' }}
+          >
+            {isAuthenticating ? 'Entering...' : 'Enter'}
+          </Button>
+        </form>
+
+        {HAS_GOOGLE_CLIENT_ID && (
+          <div style={{ display: 'flex', justifyContent: 'center', minHeight: 44 }}>
+            <GoogleLogin
+              onSuccess={(response) => handleSuccess(response.credential)}
+              onError={() => setGoogleError(GOOGLE_ERROR_MESSAGE)}
+              useOneTap={false}
+              theme="outline"
+              size="large"
+              width="320"
+            />
+          </div>
+        )}
 
         {activeError && (
           <Alert type={activeError.kind === 'gated' ? 'error' : 'warning'}>

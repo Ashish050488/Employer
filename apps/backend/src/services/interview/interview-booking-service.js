@@ -16,6 +16,7 @@ import { scheduleInterviewReminders as defaultScheduleReminders } from '../../mo
 import { buildInterviewEmailContext as defaultBuildContext } from './interview-context-helpers.js';
 import { sendInterviewConfirmationEmails as defaultSendConfirmations } from './interview-notification-service.js';
 import { advanceApplicationToInterviewStage as defaultAdvanceStage } from './interview-stage-advance-service.js';
+import { validateInterviewerConstraintsForBooking as defaultValidateConstraints } from './scheduling-constraints-service.js';
 
 export const INTERVIEW_SOURCE_POOL = 'pool';
 
@@ -57,7 +58,19 @@ export async function runPostBookingSideEffects(interview, deps = {}) {
  * { booked: true, interview }.
  */
 export async function bookInterviewByToken(token, slotIndex, deps = {}) {
-  const { bookSlot = defaultBookSlot } = deps;
+  const {
+    bookSlot = defaultBookSlot,
+    findByToken = defaultFindByToken,
+    validateConstraints = deps.bookSlot ? null : defaultValidateConstraints,
+  } = deps;
+  if (validateConstraints) {
+    const existing = await findByToken(token);
+    const chosen = existing?.proposedSlots?.[slotIndex];
+    if (existing && chosen) {
+      const check = await validateConstraints(existing, chosen.startAtUtc, chosen.durationMinutes);
+      if (!check.allowed) return { booked: false, interview: null, code: check.code };
+    }
+  }
   const result = await bookSlot(token, slotIndex);
   if (!result.booked) return result;
   await runPostBookingSideEffects(result.interview, deps);

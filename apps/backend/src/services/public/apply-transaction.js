@@ -48,7 +48,7 @@ export const APPLY_TRANSACTION_OPERATIONS = Object.freeze({
 export async function runApplyTransaction(context, operations = APPLY_TRANSACTION_OPERATIONS) {
   const {
     session, applicationId, submissionId, companyId, submissionDoc, applicationDoc,
-    resumeFileId, defaultStageId,
+    resumeFileId, defaultStageId, initialStageNote = 'Application received',
   } = context;
 
   await operations.insertAssignmentSubmission({ ...submissionDoc, _id: submissionId }, { session });
@@ -56,6 +56,6 @@ export async function runApplyTransaction(context, operations = APPLY_TRANSACTIO
   await operations.attachResumeFileToApplication(resumeFileId, applicationId, { session });
   await operations.createStageChange({
     applicationId, fromStageId: null, toStageId: defaultStageId,
-    movedByUserId: null, note: 'Application received',
+    movedByUserId: null, note: initialStageNote,
   }, { session });
 }

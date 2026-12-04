@@ -90,6 +90,7 @@ export async function createPostingForCompany(companyId, input, createdByEmploye
       // Employer-authored questions shown on the apply form. [] means "ask nothing",
       // which is the default and the common case.
       screeningQuestions: Array.isArray(input.screeningQuestions) ? input.screeningQuestions : [],
+      screeningRules: input.screeningRules ?? null,
       // Deadline after which the apply endpoint refuses new applications, and
       // whether the nightly task should close the posting when it passes.
       applicationDeadline: input.applicationDeadline ?? null,

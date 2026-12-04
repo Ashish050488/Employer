@@ -14,6 +14,7 @@ import { INTERVIEW_STATUSES, INTERVIEW_ERROR_CODES } from '../../models/intervie
 import {
   bookInterviewByToken, runPostBookingSideEffects, INTERVIEW_SOURCE_POOL,
 } from './interview-booking-service.js';
+import { validateInterviewerConstraintsForBooking } from './scheduling-constraints-service.js';
 
 function bookingFailure(code) {
   return { booked: false, interview: null, code };
@@ -36,6 +37,21 @@ export async function bookPoolInterviewByToken(token, timeId, deps = {}) {
 
   const claimed = await bookTime(timeId, interview.applicationId, interview._id, now);
   if (!claimed.booked) return bookingFailure(claimed.code);
+
+  const check = deps.validateConstraints
+    ? await deps.validateConstraints(interview, claimed.time.startAtUtc, claimed.time.durationMinutes, now)
+    : (!deps.bookTime
+        ? await validateInterviewerConstraintsForBooking(
+            interview,
+            claimed.time.startAtUtc,
+            claimed.time.durationMinutes,
+            now,
+          )
+        : { allowed: true, code: null });
+  if (!check.allowed) {
+    await recycleTime(interview._id);
+    return bookingFailure(check.code);
+  }
 
   const updated = await bookInterviewFromPool(interview._id, claimed.time, now);
   if (!updated) {

@@ -23,7 +23,11 @@ import { countPublicPostingView } from '../../services/public/posting-view-count
 import {
   findReferralLinkByToken, incrementReferralClickCount,
 } from '../../models/employer/referral-link-model.js';
+import { isReferralLinkUsable } from '../../services/employer/referral-validators.js';
 import { isFeatureEnabled } from '../../models/admin/feature-flags-model.js';
+import {
+  getCandidateApplicationStatus, withdrawCandidateApplication,
+} from '../../services/public/application-status-service.js';
 
 const router = Router();
 const HOUR = 60 * 60 * 1000;
@@ -127,7 +131,7 @@ router.get('/jobs/:companySlug/:jobSlug', asyncHandler(async (req, res) => {
 router.get('/referrals/:token', asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store');
   const link = await findReferralLinkByToken(req.params.token);
-  if (!link || link.isActive === false) {
+  if (!isReferralLinkUsable(link).usable) {
     res.json({ referrerName: null });
     return;
   }
@@ -177,6 +181,24 @@ router.post('/jobs/:companySlug/:jobSlug/apply', perCompanyLimiter, perJobLimite
   const form = normalizeAssignmentFields(req.body || {});
   const result = await processApplication(req.params.companySlug, req.params.jobSlug, form, resume, meta);
   return res.json(result);
+}));
+
+// GET /applications/status?token=... — candidate self-service status check.
+router.get('/applications/status', asyncHandler(async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const status = await getCandidateApplicationStatus(req.query.token);
+  res.json({ application: status });
+}));
+
+// POST /applications/withdraw — { token, reason? } — candidate self-service withdrawal + DPDP audit.
+router.post('/applications/withdraw', asyncHandler(async (req, res) => {
+  const { token, reason } = req.body || {};
+  const result = await withdrawCandidateApplication(token, {
+    reason,
+    ipAddress: req.ip ?? null,
+    userAgent: req.get('user-agent') || null,
+  });
+  res.json({ application: result });
 }));
 
 export default router;

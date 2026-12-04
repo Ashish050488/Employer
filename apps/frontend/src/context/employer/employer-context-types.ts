@@ -117,6 +117,7 @@ export interface EmployerCtx {
   viewerCanMoveApplicants: boolean;
   viewerCanArchiveApplicants: boolean;
   login: (credential: string) => Promise<void>;
+  loginDemo?: () => Promise<void>;
   logout: () => Promise<void>;
   clearLoginError: () => void;
   refreshEmployerSession: () => Promise<void>; // re-fetch /me → employerUser + company

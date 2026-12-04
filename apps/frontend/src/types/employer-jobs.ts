@@ -48,6 +48,15 @@ export interface Posting {
   interviewDefaults?: InterviewDefaults | null;
   /** Employer-authored apply-form questions. [] when the posting asks nothing. */
   screeningQuestions?: ScreeningQuestion[];
+  /** Auto-shortlist and auto-tag evaluation rules checked on apply. */
+  screeningRules?: ScreeningRules | null;
+}
+
+export interface ScreeningRules {
+  minYearsExperience?: number | null;
+  autoShortlistOnPass?: boolean;
+  autoTagOnPass?: string[];
+  autoTagOnKnockout?: string[];
 }
 
 export interface PostingCreateInput {
@@ -64,6 +73,8 @@ export interface PostingCreateInput {
   autoCloseOnDeadline?: boolean;
   /** Sent as the FULL list in display order — order is recomputed server-side. */
   screeningQuestions?: ScreeningQuestion[];
+  /** Auto-shortlist and auto-tag evaluation rules checked on apply. */
+  screeningRules?: ScreeningRules | null;
 }
 
 export type PostingPatch = Partial<PostingCreateInput>;

@@ -80,3 +80,51 @@ export function validateWeeklyAvailability(value, timezone) {
   }
   return entries.sort((a, b) => a.dayOfWeek - b.dayOfWeek);
 }
+
+export const DEFAULT_SCHEDULING_CONSTRAINTS = Object.freeze({
+  minNoticeHours: 1,
+  bufferMinutes: 0,
+  maxBookingsPerDay: null,
+});
+
+/**
+ * Validate per-interviewer scheduling constraints (minimum notice, buffer between
+ * interviews, and daily booking cap). Returns normalized defaults when unset.
+ */
+export function validateSchedulingConstraints(raw) {
+  if (raw === undefined || raw === null) {
+    return { ...DEFAULT_SCHEDULING_CONSTRAINTS };
+  }
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw invalid('constraints must be an object.');
+  }
+
+  let minNoticeHours = DEFAULT_SCHEDULING_CONSTRAINTS.minNoticeHours;
+  if (raw.minNoticeHours !== undefined && raw.minNoticeHours !== null && raw.minNoticeHours !== '') {
+    const parsed = Number(raw.minNoticeHours);
+    if (!Number.isFinite(parsed) || parsed < 0 || parsed > 168) {
+      throw invalid('minNoticeHours must be between 0 and 168.');
+    }
+    minNoticeHours = Math.round(parsed * 10) / 10;
+  }
+
+  let bufferMinutes = DEFAULT_SCHEDULING_CONSTRAINTS.bufferMinutes;
+  if (raw.bufferMinutes !== undefined && raw.bufferMinutes !== null && raw.bufferMinutes !== '') {
+    const parsed = Number(raw.bufferMinutes);
+    if (!Number.isInteger(parsed) || parsed < 0 || parsed > 120) {
+      throw invalid('bufferMinutes must be a whole number between 0 and 120.');
+    }
+    bufferMinutes = parsed;
+  }
+
+  let maxBookingsPerDay = DEFAULT_SCHEDULING_CONSTRAINTS.maxBookingsPerDay;
+  if (raw.maxBookingsPerDay !== undefined && raw.maxBookingsPerDay !== null && raw.maxBookingsPerDay !== '') {
+    const parsed = Number(raw.maxBookingsPerDay);
+    if (!Number.isInteger(parsed) || parsed < 1 || parsed > 50) {
+      throw invalid('maxBookingsPerDay must be a whole number between 1 and 50.');
+    }
+    maxBookingsPerDay = parsed;
+  }
+
+  return { minNoticeHours, bufferMinutes, maxBookingsPerDay };
+}

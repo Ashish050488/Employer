@@ -79,6 +79,6 @@ export function publicAssignment(assignment) {
  * which would make the whole feature worthless to the employer.
  */
 export function publicJob(posting) {
-  const { screeningQuestions, ...job } = toPublicPosting(posting);
+  const { screeningQuestions, screeningRules: _screeningRules, ...job } = toPublicPosting(posting);
   return { ...job, screeningQuestions: (screeningQuestions ?? []).map(toPublicScreeningQuestion) };
 }

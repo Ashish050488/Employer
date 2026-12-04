@@ -16,6 +16,12 @@ import type {
 } from '../../context/employer/employer-context-types';
 import { trackEvent } from '../../lib/analytics-events';
 import { isFirstSeen } from '../../lib/first-seen';
+import {
+  clearDemoCookieClient,
+  enableDemoCookieClient,
+  installDemoFetchShim,
+} from '../../lib/demo/client-demo-fetch';
+import { getDemoState } from '../../lib/demo/employer-demo-store';
 
 const GATED_FALLBACK = 'Employer signup is not yet open.';
 const INVALID_MESSAGE = 'We could not verify your Google account. Please try again.';
@@ -112,7 +118,36 @@ export function useEmployerAuth(seed?: Seed) {
     }
   }, [refreshEmployerSession]);
 
+  const loginDemo = useCallback(async () => {
+    setIsAuthenticating(true);
+    setLoginError(null);
+    try {
+      enableDemoCookieClient();
+      installDemoFetchShim();
+      try {
+        const response = await fetch('/api/employer/auth/demo', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        if (response.ok) {
+          const data = await response.json();
+          setEmployerUser(data.employerUser ?? getDemoState().employerUser);
+          setCompany(data.company ?? getDemoState().company);
+          return;
+        }
+      } catch {
+        // Fallback below still completes demo sign-in in prototype mode.
+      }
+      const state = getDemoState();
+      setEmployerUser(state.employerUser);
+      setCompany(state.company);
+    } finally {
+      setIsAuthenticating(false);
+    }
+  }, []);
+
   const logout = useCallback(async () => {
+    clearDemoCookieClient();
     try {
       await fetch('/api/employer/auth/logout', { method: 'POST', credentials: 'include' });
     } catch {
@@ -165,6 +200,7 @@ export function useEmployerAuth(seed?: Seed) {
     viewerCanMoveApplicants,
     viewerCanArchiveApplicants,
     login,
+    loginDemo,
     logout,
     clearLoginError,
     refreshEmployerSession,

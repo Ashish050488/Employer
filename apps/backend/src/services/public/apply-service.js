@@ -14,7 +14,9 @@ import { getCompanyBySlug } from '../../models/employer/company-model.js';
 import {
   getActivePostingBySlugForCompany, getPostingBySlugForCompany,
 } from '../../models/employer/posting-model.js';
-import { getDefaultStageForCompany } from '../../models/employer/stage-model.js';
+import {
+  getDefaultStageForCompany, listStagesForCompany,
+} from '../../models/employer/stage-model.js';
 import {
   findOrCreateContactForCompany, createApplicationForCompany,
   createResumeFile, attachResumeFileToApplication, createStageChange,
@@ -34,6 +36,10 @@ import { queueNewApplicationNotification } from '../employer/new-application-not
 import { logDoNotContactApplication } from './apply-do-not-contact-log.js';
 import { resolveReferralAttribution } from './referral-attribution-service.js';
 import { validateScreeningAnswers } from './screening-answer-validators.js';
+import { evaluateScreeningRules } from '../employer/screening-rules-service.js';
+import {
+  signApplicationStatusToken, buildApplicationStatusUrl,
+} from './application-status-service.js';
 import { incrementReferralApplicationCount } from '../../models/employer/referral-link-model.js';
 
 
@@ -112,8 +118,26 @@ export async function processApplication(companySlug, jobSlug, form, resume, met
     // candidate is told which one before anything is written.
     const screeningAnswers = validateScreeningAnswers(posting.screeningQuestions, form);
 
+    let shortlistStageId = null;
+    if (posting.screeningRules?.autoShortlistOnPass) {
+      const stages = await listStagesForCompany(company._id);
+      const shortlistStage = stages.find(
+        (stage) => typeof stage.text === 'string' && stage.text.trim().toLowerCase() === 'shortlisted',
+      );
+      shortlistStageId = shortlistStage?._id ?? null;
+    }
+
+    const ruleEvaluation = evaluateScreeningRules({
+      rules: posting.screeningRules ?? null,
+      yearsExperience: clean.yearsExperience,
+      screeningAnswers,
+      defaultStageId: defaultStage._id,
+      shortlistStageId,
+    });
+
     const baseApplication = {
-      jobId: posting._id, contactId: contact._id, stageId: defaultStage._id,
+      jobId: posting._id, contactId: contact._id, stageId: ruleEvaluation.initialStageId,
+      tags: ruleEvaluation.tags,
       screeningAnswers,
       resumeFileId: resumeRecord._id, coverNote: clean.coverNote, yearsExperience: clean.yearsExperience,
       leetcodeUsername: clean.leetcodeUsername,
@@ -132,8 +156,8 @@ export async function processApplication(companySlug, jobSlug, form, resume, met
 
       await attachResumeFileToApplication(resumeRecord._id, application._id);
       await createStageChange({
-        applicationId: application._id, fromStageId: null, toStageId: defaultStage._id,
-        movedByUserId: null, note: 'Application received',
+        applicationId: application._id, fromStageId: null, toStageId: ruleEvaluation.initialStageId,
+        movedByUserId: null, note: ruleEvaluation.initialStageNote,
       });
 
       // After the application is written, never before: a counter that outran a
@@ -181,7 +205,12 @@ export async function processApplication(companySlug, jobSlug, form, resume, met
       // application appears, because the flag lives on the contact and every
       // applicant surface already renders it — see DoNotContactBanner.
       logDoNotContactApplication(contact, posting);
-      return { applicationId: application._id.toString() };
+      const statusToken = signApplicationStatusToken(application._id);
+      return {
+        applicationId: application._id.toString(),
+        statusToken,
+        statusUrl: buildApplicationStatusUrl(statusToken),
+      };
     }
 
     // ── Assignment posting: everything below lands atomically or not at all. ──
@@ -189,6 +218,7 @@ export async function processApplication(companySlug, jobSlug, form, resume, met
     // still owns resume cleanup on failure, unchanged.
     return processAssignmentApplication({
       form, posting, company, clean, contact, resumeRecord, baseApplication, defaultStage, referral,
+      initialStageNote: ruleEvaluation.initialStageNote,
     }, logDoNotContactApplication);
   } catch (err) {
     storage.deleteResumeFile(stored.storagePath); // cleanup on partial failure (D6)

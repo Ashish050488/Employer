@@ -9,38 +9,30 @@
 // someone sent them had gone stale — the attribution is our bookkeeping, not a
 // condition of their application.
 
-import { findReferralLinkByToken } from '../../models/employer/referral-link-model.js';
+import { findReferralLinkByToken as defaultFindReferralLinkByToken } from '../../models/employer/referral-link-model.js';
+import { isReferralLinkUsable } from '../employer/referral-validators.js';
 
 /** What an unattributed application carries. Also the shape returned on any miss. */
 const NO_REFERRAL = Object.freeze({
   source: 'apply_page', sourceDetail: null, referralLinkId: null, referralLink: null,
 });
 
-/**
- * Resolve a token to attribution fields, scoped to the company that owns the
- * posting. The companyId check is the security boundary: without it, a token
- * minted at company A would attribute an application at company B, leaking one
- * tenant's employee name onto another tenant's candidate record.
- *
- * @param token      Raw `ref` value from the form or query string.
- * @param companyId  ObjectId of the company that owns the posting being applied to.
- * @param utmSource  The form's "How did you hear about us?" answer, used as the
- *                   sourceDetail when there is no referral.
- */
-export async function resolveReferralAttribution(token, companyId, utmSource = null) {
+export async function resolveReferralAttribution(
+  token, companyId, utmSource = null, { findByToken = defaultFindReferralLinkByToken, now = new Date() } = {},
+) {
   const fallback = { ...NO_REFERRAL, sourceDetail: utmSource ?? null };
   if (typeof token !== 'string' || token.trim() === '') return fallback;
 
   let link;
   try {
-    link = await findReferralLinkByToken(token.trim());
+    link = await findByToken(token.trim());
   } catch (err) {
     // A referral lookup must never take an application down with it.
     console.warn('[referral] token lookup failed:', err.message);
     return fallback;
   }
 
-  if (!link || link.isActive === false) return fallback;
+  if (!isReferralLinkUsable(link, now).usable) return fallback;
   if (String(link.companyId) !== String(companyId)) {
     console.warn('[referral] token presented for a company that does not own it');
     return fallback;

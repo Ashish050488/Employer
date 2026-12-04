@@ -20,7 +20,11 @@ import {
   listAvailabilityForUser, minutesFromTimeString,
 } from '../../models/employer/interviewer-availability-model.js';
 import { DEFAULT_TIMEZONE } from '../../models/employer/employer-user-profile-model.js';
+import { getEmployerUserById } from '../../models/employer/employer-user-model.js';
 import { INTERVIEW_STATUSES } from '../../models/interview/interview-constants.js';
+import {
+  DEFAULT_SCHEDULING_CONSTRAINTS, validateSchedulingConstraints,
+} from '../employer/availability-validators.js';
 
 /** A range wider than this is a mistake, and would generate thousands of slots. */
 export const MAXIMUM_SUGGESTION_DAYS = 60;
@@ -62,26 +66,24 @@ async function loadBusyIntervals(companyId, employerUserId, rangeStart, rangeEnd
   return busy;
 }
 
-/** Half-open overlap: a slot ending exactly when another starts is not a clash. */
-const overlaps = (slotStartMs, slotEndMs, busy) =>
-  busy.some((interval) => slotStartMs < interval.endMs && slotEndMs > interval.startMs);
+/** Half-open overlap with optional symmetric buffer around busy intervals. */
+const overlaps = (slotStartMs, slotEndMs, busy, bufferMs = 0) =>
+  busy.some((interval) => slotStartMs < interval.endMs + bufferMs && slotEndMs > interval.startMs - bufferMs);
 
 /**
- * Concrete slots from a teammate's weekly availability.
- *
- * @returns {{ slots: string[], skippedCount: number, timezone: string }}
- *   `slots` are ISO UTC instants; `skippedCount` is how many fell away to existing
- *   commitments, so the UI can say "3 slots skipped" instead of silently showing
- *   fewer than the person's hours imply.
+ * Pure slot generator applying minimum notice hours, inter-interview buffers,
+ * and daily booking caps. Exported for unit tests and shared with suggestion route.
  */
-export async function suggestSlotsFromAvailability(
-  companyId, employerUserId, dateRangeStart, dateRangeEnd, durationMinutes,
-) {
-  const rows = (await listAvailabilityForUser(companyId, employerUserId))
-    .filter((row) => row.isActive !== false);
-  const timezone = rows[0]?.timezone || DEFAULT_TIMEZONE;
-  if (rows.length === 0) return { slots: [], skippedCount: 0, timezone };
-
+export function generateFilteredSlots({
+  windows,
+  busy = [],
+  dateRangeStart,
+  dateRangeEnd,
+  durationMinutes,
+  timezone = DEFAULT_TIMEZONE,
+  nowMs = Date.now(),
+  constraints = DEFAULT_SCHEDULING_CONSTRAINTS,
+}) {
   const duration = Number(durationMinutes) > 0 ? Number(durationMinutes) : 30;
   const rangeStart = new Date(dateRangeStart);
   const rangeEnd = new Date(dateRangeEnd);
@@ -89,19 +91,27 @@ export async function suggestSlotsFromAvailability(
     return { slots: [], skippedCount: 0, timezone };
   }
 
-  const windowByDay = new Map(rows.map((row) => [row.dayOfWeek, row]));
-  const busy = await loadBusyIntervals(companyId, employerUserId, rangeStart, rangeEnd);
-  const nowMs = Date.now();
+  const normalized = { ...DEFAULT_SCHEDULING_CONSTRAINTS, ...(constraints || {}) };
+  const minNoticeMs = (Number(normalized.minNoticeHours) || 0) * 60 * MILLISECONDS_PER_MINUTE;
+  const bufferMs = (Number(normalized.bufferMinutes) || 0) * MILLISECONDS_PER_MINUTE;
+  const maxPerDay = normalized.maxBookingsPerDay;
 
+  const bookingsByDay = new Map();
+  if (maxPerDay != null) {
+    for (const interval of busy) {
+      const dayKey = DateTime.fromMillis(interval.startMs, { zone: timezone }).toISODate();
+      bookingsByDay.set(dayKey, (bookingsByDay.get(dayKey) ?? 0) + 1);
+    }
+  }
+
+  const windowByDay = new Map(windows.map((row) => [row.dayOfWeek, row]));
+  const earliestAllowedMs = Math.max(rangeStart.getTime(), nowMs + minNoticeMs);
   const slots = [];
   let skippedCount = 0;
 
-  // Walk calendar DAYS in the interviewer's zone, not 24-hour ticks: a DST day is
-  // 23 or 25 hours long, and stepping by milliseconds would drift the window.
   let cursor = DateTime.fromJSDate(rangeStart, { zone: timezone }).startOf('day');
   const lastDay = DateTime.fromJSDate(rangeEnd, { zone: timezone }).startOf('day');
   for (let dayIndex = 0; dayIndex <= MAXIMUM_SUGGESTION_DAYS && cursor <= lastDay; dayIndex += 1) {
-    // luxon: Monday=1 … Sunday=7. Ours: Sunday=0 … Saturday=6.
     const window = windowByDay.get(cursor.weekday % 7);
     if (!window) { cursor = cursor.plus({ days: 1 }); continue; }
 
@@ -109,18 +119,60 @@ export async function suggestSlotsFromAvailability(
     const endMinutes = minutesFromTimeString(window.endTime);
     if (startMinutes == null || endMinutes == null) { cursor = cursor.plus({ days: 1 }); continue; }
 
+    const dayKey = cursor.toISODate();
+    const dayCapped = maxPerDay != null && (bookingsByDay.get(dayKey) ?? 0) >= maxPerDay;
+
     for (let offset = startMinutes; offset + duration <= endMinutes; offset += duration) {
       const slotStart = cursor.plus({ minutes: offset });
       const startMs = slotStart.toMillis();
       const endMs = startMs + duration * MILLISECONDS_PER_MINUTE;
-      // Outside the asked-for range, or already in the past — neither is a clash,
-      // so neither is reported as "skipped".
-      if (startMs < Math.max(rangeStart.getTime(), nowMs) || endMs > rangeEnd.getTime()) continue;
-      if (overlaps(startMs, endMs, busy)) { skippedCount += 1; continue; }
+      if (startMs < rangeStart.getTime() || endMs > rangeEnd.getTime()) continue;
+      if (startMs < earliestAllowedMs || dayCapped || overlaps(startMs, endMs, busy, bufferMs)) {
+        skippedCount += 1;
+        continue;
+      }
       slots.push(slotStart.toUTC().toISO());
     }
     cursor = cursor.plus({ days: 1 });
   }
 
   return { slots, skippedCount, timezone };
+}
+
+/**
+ * Concrete slots from a teammate's weekly availability.
+ *
+ * @returns {{ slots: string[], skippedCount: number, timezone: string }}
+ */
+export async function suggestSlotsFromAvailability(
+  companyId, employerUserId, dateRangeStart, dateRangeEnd, durationMinutes, constraintsOverride = null,
+) {
+  const [rowsRaw, user] = await Promise.all([
+    listAvailabilityForUser(companyId, employerUserId),
+    getEmployerUserById(employerUserId),
+  ]);
+  const rows = rowsRaw.filter((row) => row.isActive !== false);
+  const timezone = rows[0]?.timezone || DEFAULT_TIMEZONE;
+  if (rows.length === 0) return { slots: [], skippedCount: 0, timezone };
+
+  const rangeStart = new Date(dateRangeStart);
+  const rangeEnd = new Date(dateRangeEnd);
+  if (Number.isNaN(rangeStart.getTime()) || Number.isNaN(rangeEnd.getTime()) || rangeEnd <= rangeStart) {
+    return { slots: [], skippedCount: 0, timezone };
+  }
+
+  const busy = await loadBusyIntervals(companyId, employerUserId, rangeStart, rangeEnd);
+  const constraints = constraintsOverride
+    ? validateSchedulingConstraints(constraintsOverride)
+    : validateSchedulingConstraints(user?.schedulingConstraints);
+
+  return generateFilteredSlots({
+    windows: rows,
+    busy,
+    dateRangeStart,
+    dateRangeEnd,
+    durationMinutes,
+    timezone,
+    constraints,
+  });
 }

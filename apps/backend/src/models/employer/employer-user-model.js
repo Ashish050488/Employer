@@ -136,3 +136,15 @@ export async function linkCompanyToEmployerUser(employerUserId, companyId) {
     { returnDocument: 'after' },
   );
 }
+
+/** Save normalized schedulingConstraints onto the employer user profile. */
+export async function updateEmployerSchedulingConstraints(employerUserId, constraints) {
+  const userOid = toOid(employerUserId);
+  if (!userOid) return null;
+  const collection = await employerUsersCol();
+  return collection.findOneAndUpdate(
+    { _id: userOid },
+    { $set: { schedulingConstraints: constraints, updatedAt: new Date() } },
+    { returnDocument: 'after' },
+  );
+}

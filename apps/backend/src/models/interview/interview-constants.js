@@ -75,4 +75,7 @@ export const INTERVIEW_ERROR_CODES = Object.freeze({
   FEEDBACK_TOO_SHORT: 'FEEDBACK_TOO_SHORT',
   // Type-aware interviews (phone / in-person details)
   INVALID_PHONE_DETAILS: 'INVALID_PHONE_DETAILS',
+  // Scheduling constraints (buffer + daily cap)
+  DAILY_CAP_REACHED: 'DAILY_CAP_REACHED',
+  SLOT_CONFLICTS_WITH_BUFFER: 'SLOT_CONFLICTS_WITH_BUFFER',
 });

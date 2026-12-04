@@ -10,6 +10,7 @@
 // dynamic, which defeats ISR/data-cache (NAV-PERF-AUDIT §5).
 import { cookies } from 'next/headers';
 import { API_PATH_PREFIX } from './api-base';
+import { DEMO_COOKIE_NAME, handleDemoEmployerRequest } from './demo/employer-demo-store';
 
 // Origin comes ONLY from env (C10) — the dev default lives in .env.example, not
 // here. Empty when unset (server code must set it in every real environment).
@@ -73,6 +74,16 @@ export async function serverFetch<T>(
 ): Promise<T> {
   const timeoutMs = options?.timeoutMs ?? SERVER_FETCH_TIMEOUT_MS;
   const cookieJar = await cookies();
+  if (
+    cookieJar.get(DEMO_COOKIE_NAME)?.value === '1' &&
+    path.startsWith('/employer')
+  ) {
+    const res = handleDemoEmployerRequest(init?.method ?? 'GET', path, null);
+    if (res.status >= 400) {
+      throw new ServerFetchError(res.status, null, 'Demo request failed');
+    }
+    return res.data as T;
+  }
   const cookieHeader = cookieJar.toString(); // C9: forward the whole jar; backend authorizes per route.
 
   const controller = new AbortController();

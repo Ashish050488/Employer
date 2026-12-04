@@ -34,6 +34,9 @@ import { queueGitHubSnapshot } from './apply-github-snapshot.js';
 import { queueApplicationReceivedEmail } from '../email/application-received-email-service.js';
 import { queueNewApplicationNotification } from '../employer/new-application-notification-service.js';
 import { incrementReferralApplicationCount } from '../../models/employer/referral-link-model.js';
+import {
+  signApplicationStatusToken, buildApplicationStatusUrl,
+} from './application-status-service.js';
 
 /**
  * @param {object} context  form, posting, company, clean, contact, resumeRecord,
@@ -45,6 +48,7 @@ import { incrementReferralApplicationCount } from '../../models/employer/referra
 export async function processAssignmentApplication(context, logDoNotContactApplication) {
   const {
     form, posting, company, clean, contact, resumeRecord, baseApplication, defaultStage, referral,
+    initialStageNote = 'Application received',
   } = context;
 
     // ── Assignment posting: everything below lands atomically or not at all. ──
@@ -123,7 +127,9 @@ export async function processAssignmentApplication(context, logDoNotContactAppli
         await runApplyTransaction({
           session, applicationId, submissionId, companyId: company._id,
           submissionDoc, applicationDoc,
-          resumeFileId: resumeRecord._id, defaultStageId: defaultStage._id,
+          resumeFileId: resumeRecord._id,
+          defaultStageId: baseApplication.stageId ?? defaultStage._id,
+          initialStageNote,
         });
       });
     } catch (err) {
@@ -174,5 +180,10 @@ export async function processAssignmentApplication(context, logDoNotContactAppli
 
     // Not surfaced to the candidate — see the note on the plain path.
     logDoNotContactApplication(contact, posting);
-    return { applicationId: applicationId.toString() };
+    const statusToken = signApplicationStatusToken(applicationId);
+    return {
+      applicationId: applicationId.toString(),
+      statusToken,
+      statusUrl: buildApplicationStatusUrl(statusToken),
+    };
 }

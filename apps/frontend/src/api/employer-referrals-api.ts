@@ -29,6 +29,12 @@ export interface ReferralLink {
   clickCount: number;
   applicationCount: number;
   isActive: boolean;
+  expiresAt?: string | null;
+  maxUses?: number | null;
+  conversionRate?: number;
+  remainingUses?: number | null;
+  isExpired?: boolean;
+  isCapped?: boolean;
   createdAt: string;
   /** Absolute, ready to paste. Built server-side from the apply host (§17). */
   referralUrl: string;
@@ -56,10 +62,36 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
  * Idempotent by design: pressing Share twice must not mint a second token or reset
  * the stats on a link already sitting in someone's inbox.
  */
-export async function createReferralLink(postingId: string): Promise<ReferralLink> {
+export interface ReferralCampaignOptions {
+  expiresAt?: string | null;
+  maxUses?: number | null;
+}
+
+export async function createReferralLink(
+  postingId: string,
+  options?: ReferralCampaignOptions,
+): Promise<ReferralLink> {
   const body = await request<{ referralLink: ReferralLink }>(
     `/employer/postings/${encodeURIComponent(postingId)}/referral-link`,
-    { method: 'POST' },
+    {
+      method: 'POST',
+      body: options ? JSON.stringify(options) : undefined,
+    },
+  );
+  return body.referralLink;
+}
+
+/** Update campaign expiry or max-use cap on an existing referral link. */
+export async function updateReferralLinkLimits(
+  linkId: string,
+  patch: ReferralCampaignOptions & { isActive?: boolean },
+): Promise<ReferralLink> {
+  const body = await request<{ referralLink: ReferralLink }>(
+    `/employer/referral-links/${encodeURIComponent(linkId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(patch),
+    },
   );
   return body.referralLink;
 }

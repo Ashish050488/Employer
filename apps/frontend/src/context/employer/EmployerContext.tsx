@@ -8,6 +8,7 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import { useEmployerAuth } from '../../hooks/employer/useEmployerAuth';
 import { useAnalyticsIdentity } from '../../hooks/useAnalyticsIdentity';
+import { installDemoFetchShim } from '../../lib/demo/client-demo-fetch';
 import type { EmployerCtx, EmployerUser, EmployerCompany } from './employer-context-types';
 
 const Ctx = createContext<EmployerCtx>({
@@ -29,13 +30,14 @@ export function EmployerProvider(
   { children, initialUser, initialCompany }:
   { children: ReactNode; initialUser?: EmployerUser | null; initialCompany?: EmployerCompany | null },
 ) {
+  installDemoFetchShim();
   const seed = initialUser !== undefined
     ? { employerUser: initialUser ?? null, company: initialCompany ?? null }
     : undefined;
   const {
     employerUser, company, isLoading, isAuthenticating, loginError,
     viewerRole, viewerCanMoveApplicants, viewerCanArchiveApplicants,
-    login, logout, clearLoginError, refreshEmployerSession,
+    login, loginDemo, logout, clearLoginError, refreshEmployerSession,
   } = useEmployerAuth(seed);
 
   // Analytics identity — consent-gated + no-op until PostHog inits (Chunk 1 §7). Only
@@ -52,7 +54,7 @@ export function EmployerProvider(
     <Ctx.Provider value={{
       employerUser, company, isLoading, isAuthenticating, loginError,
       viewerRole, viewerCanMoveApplicants, viewerCanArchiveApplicants,
-      login, logout, clearLoginError, refreshEmployerSession,
+      login, loginDemo, logout, clearLoginError, refreshEmployerSession,
     }}>
       {children}
     </Ctx.Provider>

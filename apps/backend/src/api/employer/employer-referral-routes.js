@@ -16,8 +16,9 @@ import {
 } from '../../middleware/require-company-role-middleware.js';
 import {
   findOrCreateReferralLink, listReferralLinksForPosting, deactivateReferralLink,
-  toPublicReferralLink,
+  updateReferralLinkLimits, toPublicReferralLink,
 } from '../../models/employer/referral-link-model.js';
+import { validateReferralCampaignOptions } from '../../services/employer/referral-validators.js';
 import { getCompanyById } from '../../models/employer/company-model.js';
 import { getEmployerUserById } from '../../models/employer/employer-user-model.js';
 import { buildReferralUrl } from '../../services/employer/referral-url-service.js';
@@ -50,13 +51,30 @@ router.post(
       || employerUser?.email?.split('@')[0]
       || null;
 
+    const limits = validateReferralCampaignOptions(req.body || {});
     const link = await findOrCreateReferralLink({
       companyId,
       postingId: req.posting._id,
       employerUserId: req.employerUser.employerUserId,
       referrerName,
+      ...limits,
     });
     res.json({ referralLink: withReferralUrl(link, company.slug, req.posting.slug) });
+  }),
+);
+
+// PATCH /referral-links/:linkId — update campaign expiry or maxUses. Owner+ only.
+router.patch(
+  '/referral-links/:linkId',
+  requireOwnerOrHigher,
+  asyncHandler(async (req, res) => {
+    const limits = validateReferralCampaignOptions(req.body || {});
+    if (Object.keys(limits).length === 0) {
+      throw new HttpError(400, 'Provide expiresAt or maxUses to update.', 'EMPTY_PATCH');
+    }
+    const link = await updateReferralLinkLimits(req.employerCompanyId, req.params.linkId, limits);
+    if (!link) throw new HttpError(404, 'Referral link not found.', 'REFERRAL_LINK_NOT_FOUND');
+    res.json({ referralLink: toPublicReferralLink(link) });
   }),
 );
 

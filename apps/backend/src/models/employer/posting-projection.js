@@ -26,6 +26,7 @@ export function toPublicPosting(doc) {
     // Employer-side projection: carries knockoutAnswer. The candidate's view is
     // built by toPublicScreeningQuestion, which strips it.
     screeningQuestions: doc.screeningQuestions ?? [],
+    ...(doc.screeningRules ? { screeningRules: doc.screeningRules } : {}),
     applicationDeadline: doc.applicationDeadline ?? null,
     autoCloseOnDeadline: doc.autoCloseOnDeadline === true,
     // Postings created before view counting default to 0 rather than null, so the
