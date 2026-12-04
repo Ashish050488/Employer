@@ -108,7 +108,7 @@ class LLMClient:
         """Request JSON output and parse it cleanly."""
         raw = self.generate_text(system_prompt, user_prompt, temperature=temperature)
         cleaned = strip_json_fences(raw)
-        parsed = json.loads(cleaned)
+        parsed = json.loads(cleaned, strict=False)
         if not isinstance(parsed, dict):
             raise ValueError("Expected top-level JSON object from LLM.")
         return parsed
@@ -121,6 +121,10 @@ class LLMClient:
         temperature: float,
     ) -> str:
         url = f"{self.config.base_url}/models/{self.config.model}:generateContent"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": api_key,
+        }
         payload = {
             "systemInstruction": {"parts": [{"text": system_prompt}]},
             "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
@@ -130,7 +134,7 @@ class LLMClient:
             },
         }
         with httpx.Client(timeout=self.timeout_sec) as client:
-            resp = client.post(url, params={"key": api_key}, json=payload)
+            resp = client.post(url, headers=headers, json=payload)
             resp.raise_for_status()
             data = resp.json()
         candidates = data.get("candidates") or []
