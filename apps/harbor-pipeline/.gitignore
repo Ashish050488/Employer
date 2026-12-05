@@ -1,0 +1,7 @@
+# Streamed subprocess logs (pytest, harbor run, mutation runs)
+logs/
+# Upstream clone, worktrees, and Harbor job output
+.cache/
+jobs/
+.venv/
+*.egg-info/

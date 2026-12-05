@@ -1,4 +1,4 @@
-"""Validation matrix (Harbor Docker + local worktree grading) and evidence report."""
+"""Validation matrix (Harbor Docker + local worktree grading) with streamed evidence."""
 
 from __future__ import annotations
 
@@ -6,18 +6,29 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 import tomllib
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from harbor.lint.models import DEFAULT_RULES, LintRule
-from harbor.lint.task import lint_task
-
-from .config import DEFAULT_EVIDENCE_DIR, DEFAULT_FOUNDATION, DEFAULT_JOBS_DIR, FoundationConfig
-from .packager import GRADE_PY_SOURCE
+from .config import (
+    DEFAULT_EVIDENCE_DIR,
+    DEFAULT_FOUNDATION,
+    DEFAULT_JOBS_DIR,
+    DEFAULT_LOGS_DIR,
+    FoundationConfig,
+    to_pipeline_relative,
+)
+from .evidence import RUNS_FILENAME, JsonlWriter, new_run_id, utc_now, write_validation_summaries
+from .packager import lint_task_directory
+from .process_runner import run_streamed
 from .repo_manager import create_worktree, ensure_base_repo, remove_worktree
+
+EXPECTED_REWARD_BY_AGENT = {"nop": 0.0, "oracle": 1.0}
+REWARD_TOLERANCE = 1e-6
 
 
 @dataclass
@@ -28,159 +39,249 @@ class TrialRunSummary:
     trial_index: int
     reward: float | None
     regression_passed: bool | None
+    regression_count: int | None
     feature_passed: int | None
     feature_total: int | None
     passed_expectation: bool
     mode: str
+    duration_seconds: float
+    log_path: str
+    error: str | None = None
 
 
-@dataclass
-class TaskValidationReport:
-    """Aggregated validation evidence for a single Harbor task package."""
-
+@dataclass(frozen=True)
+class TaskPackage:
     slug: str
-    task_dir: str
+    task_dir: Path
     base_commit: str
-    category: str
-    difficulty: str
-    lint_passed: bool
-    lint_errors: list[str]
-    nop_runs: list[TrialRunSummary]
-    oracle_runs: list[TrialRunSummary]
-    repeatable_nop_zero: bool
-    repeatable_oracle_one: bool
+    metadata: dict[str, Any]
 
 
 def docker_available() -> bool:
     """Return True if Docker CLI is present and the daemon responds."""
     if not shutil.which("docker"):
         return False
-    proc = subprocess.run(["docker", "info"], capture_output=True, text=True)
-    return proc.returncode == 0
+    process = subprocess.run(["docker", "info"], capture_output=True, text=True)
+    return process.returncode == 0
 
 
-def _extract_harbor_reward(job_output_dir: Path) -> float | None:
+def iter_task_packages(tasks_dir: Path, foundation: FoundationConfig) -> Iterator[TaskPackage]:
+    """Yield every task directory that has a task.toml, in a stable order."""
+    for task_dir in sorted(tasks_dir.iterdir()):
+        config_path = task_dir / "task.toml"
+        if not task_dir.is_dir() or not config_path.is_file():
+            continue
+        config = tomllib.loads(config_path.read_text(encoding="utf-8"))
+        metadata = config.get("metadata", {})
+        yield TaskPackage(
+            slug=task_dir.name,
+            task_dir=task_dir,
+            base_commit=metadata.get("base_commit", foundation.base_commit),
+            metadata=metadata,
+        )
+
+
+def reward_matches(agent: str, reward: float | None) -> bool:
+    return reward is not None and abs(reward - EXPECTED_REWARD_BY_AGENT[agent]) < REWARD_TOLERANCE
+
+
+def summary_from_grade_report(
+    *,
+    agent: str,
+    trial_index: int,
+    report: dict[str, Any] | None,
+    reward: float | None,
+    mode: str,
+    duration_seconds: float,
+    log_path: Path,
+    error: str | None = None,
+) -> TrialRunSummary:
+    report = report or {}
+    regression_passed = report.get("regression_passed")
+    passed = reward_matches(agent, reward) and (regression_passed is not False)
+    return TrialRunSummary(
+        agent=agent,
+        trial_index=trial_index,
+        reward=reward,
+        regression_passed=regression_passed,
+        regression_count=report.get("regression_count"),
+        feature_passed=report.get("feature_passed"),
+        feature_total=report.get("feature_total"),
+        passed_expectation=passed,
+        mode=mode,
+        duration_seconds=duration_seconds,
+        log_path=to_pipeline_relative(log_path),
+        error=error,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Docker / Harbor mode
+# ---------------------------------------------------------------------------
+
+
+def extract_harbor_reward(job_output_dir: Path) -> float | None:
     for result_file in sorted(job_output_dir.rglob("result.json")):
         try:
             data = json.loads(result_file.read_text(encoding="utf-8"))
-        except Exception:
+        except (OSError, json.JSONDecodeError):
             continue
         rewards = (data.get("verifier_result") or {}).get("rewards")
         if isinstance(rewards, dict) and "reward" in rewards:
-            val = rewards["reward"]
-            return float(val) if val is not None else None
-    for reward_txt in sorted(job_output_dir.rglob("reward.txt")):
-        raw = reward_txt.read_text(encoding="utf-8").strip()
+            value = rewards["reward"]
+            return float(value) if value is not None else None
+    for reward_file in sorted(job_output_dir.rglob("reward.txt")):
+        raw = reward_file.read_text(encoding="utf-8").strip()
         if raw:
             return float(raw)
     return None
 
 
-def _run_harbor_pass(
+def extract_harbor_grade_report(job_output_dir: Path) -> dict[str, Any] | None:
+    """Find the grader's ``grade_report.json`` that Harbor copied out of /logs/verifier."""
+    for report_file in sorted(job_output_dir.rglob("grade_report.json")):
+        try:
+            return json.loads(report_file.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+    return None
+
+
+def run_harbor_trial(
     *,
-    harbor_exe: str,
-    task_dir: Path,
+    harbor_executable: str,
+    package: TaskPackage,
     agent: str,
-    out_dir: Path,
+    jobs_dir: Path,
+    logs_dir: Path,
     trial_index: int,
 ) -> TrialRunSummary:
-    run_out = out_dir / f"{task_dir.name}-{agent}-run{trial_index}"
-    if run_out.exists():
-        shutil.rmtree(run_out, ignore_errors=True)
-    proc = subprocess.run(
+    run_output = jobs_dir / f"{package.slug}-{agent}-run{trial_index}"
+    if run_output.exists():
+        shutil.rmtree(run_output, ignore_errors=True)
+    log_path = logs_dir / f"{package.slug}-{agent}-{trial_index}.log"
+    result = run_streamed(
         [
-            harbor_exe,
-            "run",
-            "-p",
-            str(task_dir),
-            "-a",
-            agent,
-            "-k",
-            "1",
-            "-o",
-            str(run_out),
-            "--no-delete",
-            "-y",
+            harbor_executable, "run", "-p", str(package.task_dir), "-a", agent,
+            "-k", "1", "-o", str(run_output), "--no-delete", "-y",
         ],
+        cwd=package.task_dir.parent,
+        log_path=log_path,
+    )
+    reward = extract_harbor_reward(run_output)
+    error = None
+    if result.return_code != 0:
+        error = f"harbor run exited {result.return_code}"
+    elif reward is None:
+        error = "no reward found (environment crash)"
+    summary = summary_from_grade_report(
+        agent=agent,
+        trial_index=trial_index,
+        report=extract_harbor_grade_report(run_output),
+        reward=reward,
+        mode="harbor-docker",
+        duration_seconds=result.duration_seconds,
+        log_path=log_path,
+        error=error,
+    )
+    if result.return_code != 0:
+        summary.passed_expectation = False
+    return summary
+
+
+# ---------------------------------------------------------------------------
+# Local worktree mode
+# ---------------------------------------------------------------------------
+
+
+def grade_worktree(
+    *,
+    worktree_dir: Path,
+    task_dir: Path,
+    python_executable: str,
+    log_path: Path,
+) -> tuple[dict[str, Any] | None, float]:
+    """Run the task's own ``tests/grade.py`` against a checkout; return (report, seconds)."""
+    reward_file = worktree_dir / ".harbor_reward" / "reward.txt"
+    result = run_streamed(
+        [
+            python_executable, str(task_dir / "tests" / "grade.py"),
+            "--repo", str(worktree_dir),
+            "--tests-dir", str(task_dir / "tests"),
+            "--reward-file", str(reward_file),
+        ],
+        cwd=worktree_dir,
+        log_path=log_path,
+    )
+    report_file = reward_file.parent / "grade_report.json"
+    if result.return_code != 0 or not report_file.is_file():
+        return None, result.duration_seconds
+    return json.loads(report_file.read_text(encoding="utf-8")), result.duration_seconds
+
+
+def apply_patch(worktree_dir: Path, patch_path: Path) -> None:
+    subprocess.run(
+        ["git", "apply", "--whitespace=nowarn", str(patch_path.resolve())],
+        cwd=str(worktree_dir),
+        check=True,
         capture_output=True,
         text=True,
     )
-    reward = _extract_harbor_reward(run_out)
-    expected = 0.0 if agent == "nop" else 1.0
-    passed = proc.returncode == 0 and reward is not None and abs(reward - expected) < 1e-6
-    return TrialRunSummary(
-        agent=agent,
-        trial_index=trial_index,
-        reward=reward,
-        regression_passed=None,
-        feature_passed=None,
-        feature_total=None,
-        passed_expectation=passed,
-        mode="harbor-docker",
-    )
 
 
-def _run_local_worktree_pass(
+def run_local_trial(
     *,
     repo_dir: Path,
-    base_commit: str,
-    task_dir: Path,
+    package: TaskPackage,
     agent: str,
     trial_index: int,
-    python_exe: str,
+    python_executable: str,
+    logs_dir: Path,
 ) -> TrialRunSummary:
-    worktree_dir = repo_dir.parent / f"verify-{task_dir.name}-{agent}-{trial_index}"
-    reward_file = worktree_dir / ".harbor_reward" / "reward.txt"
-    create_worktree(repo_dir, base_commit, worktree_dir)
+    worktree_dir = repo_dir.parent / f"verify-{package.slug}-{agent}-{trial_index}"
+    log_path = logs_dir / f"{package.slug}-{agent}-{trial_index}.log"
+    started_at = time.monotonic()
+    create_worktree(repo_dir, package.base_commit, worktree_dir)
     try:
         if agent == "oracle":
-            patch_path = task_dir / "solution" / "solution.patch"
-            subprocess.run(
-                ["git", "apply", str(patch_path)],
-                cwd=str(worktree_dir),
-                check=True,
-                capture_output=True,
-                text=True,
-            )
-
-        grade_script = task_dir / "tests" / "grade.py"
-        if not grade_script.exists():
-            grade_script.write_text(GRADE_PY_SOURCE, encoding="utf-8")
-
-        proc = subprocess.run(
-            [
-                python_exe,
-                str(grade_script),
-                "--repo",
-                str(worktree_dir),
-                "--tests-dir",
-                str(task_dir / "tests"),
-                "--reward-file",
-                str(reward_file),
-            ],
-            capture_output=True,
-            text=True,
-            check=True,
+            apply_patch(worktree_dir, package.task_dir / "solution" / "solution.patch")
+        report, _ = grade_worktree(
+            worktree_dir=worktree_dir,
+            task_dir=package.task_dir,
+            python_executable=python_executable,
+            log_path=log_path,
         )
-        report = json.loads(proc.stdout)
-        reward = float(report["reward"])
-        expected = 0.0 if agent == "nop" else 1.0
-        passed = (
-            bool(report["regression_passed"])
-            and abs(reward - expected) < 1e-6
-        )
-        return TrialRunSummary(
+        error = None if report is not None else "grader crashed (null reward)"
+        return summary_from_grade_report(
             agent=agent,
             trial_index=trial_index,
-            reward=reward,
-            regression_passed=bool(report["regression_passed"]),
-            feature_passed=int(report["feature_passed"]),
-            feature_total=int(report["feature_total"]),
-            passed_expectation=passed,
+            report=report,
+            reward=float(report["reward"]) if report is not None else None,
             mode="local-worktree",
+            duration_seconds=round(time.monotonic() - started_at, 3),
+            log_path=log_path,
+            error=error,
+        )
+    except subprocess.CalledProcessError as error:
+        return summary_from_grade_report(
+            agent=agent, trial_index=trial_index, report=None, reward=None,
+            mode="local-worktree", duration_seconds=round(time.monotonic() - started_at, 3),
+            log_path=log_path, error=f"git apply failed: {error.stderr.strip()[:500]}",
         )
     finally:
         remove_worktree(repo_dir, worktree_dir)
+
+
+# ---------------------------------------------------------------------------
+# Orchestration
+# ---------------------------------------------------------------------------
+
+
+def resolve_harbor_executable(python_executable: str) -> str:
+    candidate = Path(python_executable).parent / ("harbor.exe" if sys.platform == "win32" else "harbor")
+    if candidate.exists():
+        return str(candidate)
+    return shutil.which("harbor") or "harbor"
 
 
 def validate_tasks(
@@ -189,142 +290,76 @@ def validate_tasks(
     foundation: FoundationConfig = DEFAULT_FOUNDATION,
     evidence_dir: Path = DEFAULT_EVIDENCE_DIR,
     jobs_dir: Path = DEFAULT_JOBS_DIR,
+    logs_dir: Path = DEFAULT_LOGS_DIR,
     repeat: int = 2,
     use_docker: bool | None = None,
-    python_exe: str = sys.executable,
+    python_executable: str = sys.executable,
+    parallel_jobs: int = 1,
 ) -> dict[str, Any]:
-    """Validate all Harbor task packages under `tasks_dir` and emit an evidence report."""
+    """Validate every task package; stream trials to ``runs.jsonl``; write summaries."""
     has_docker = docker_available() if use_docker is None else use_docker
-    harbor_exe = str(Path(python_exe).parent / ("harbor.exe" if sys.platform == "win32" else "harbor"))
-    if not Path(harbor_exe).exists():
-        harbor_exe = shutil.which("harbor") or "harbor"
-
+    execution_mode = "harbor-docker" if has_docker else "local-worktree"
+    harbor_executable = resolve_harbor_executable(python_executable)
     repo_dir, _ = ensure_base_repo(foundation)
-    task_reports: list[TaskValidationReport] = []
 
-    for task_dir in sorted(tasks_dir.iterdir()):
-        if not task_dir.is_dir() or not (task_dir / "task.toml").is_file():
-            continue
+    run_id = new_run_id("validate")
+    run_logs_dir = logs_dir / "validate" / run_id
+    writer = JsonlWriter(evidence_dir / RUNS_FILENAME)
+    writer.append({
+        "kind": "run_start", "run_id": run_id, "started_at": utc_now(),
+        "foundation_repo": foundation.repo, "base_commit": foundation.base_commit,
+        "execution_mode": execution_mode, "docker_available": has_docker,
+        "repeat_trials": repeat, "parallel_jobs": parallel_jobs,
+    })
 
-        cfg = tomllib.loads((task_dir / "task.toml").read_text(encoding="utf-8"))
-        meta = cfg.get("metadata", {})
-        base_commit = meta.get("base_commit", foundation.base_commit)
+    trial_specs: list[tuple[TaskPackage, str, int]] = []
+    for package in iter_task_packages(tasks_dir, foundation):
+        writer.append({
+            "kind": "task_lint", "run_id": run_id, "slug": package.slug,
+            "task_dir": to_pipeline_relative(package.task_dir),
+            "base_commit": package.base_commit,
+            "category": str(package.metadata.get("category", "unknown")),
+            "difficulty": str(package.metadata.get("difficulty", "unknown")),
+            "generator_mode": str(package.metadata.get("generator_mode", "unknown")),
+            "lint_errors": lint_task_directory(package.task_dir),
+        })
+        for trial_index in range(1, repeat + 1):
+            for agent in ("nop", "oracle"):
+                trial_specs.append((package, agent, trial_index))
 
-        findings = lint_task(
-            task_dir,
-            selected_rules=DEFAULT_RULES - {LintRule.SHARED_VERIFIER},
-        )
-        lint_errors = [f"[{f.rule.value}] {f.message}" for f in findings]
-
-        nop_runs: list[TrialRunSummary] = []
-        oracle_runs: list[TrialRunSummary] = []
-
-        for idx in range(1, repeat + 1):
-            if has_docker:
-                nop_runs.append(
-                    _run_harbor_pass(
-                        harbor_exe=harbor_exe,
-                        task_dir=task_dir,
-                        agent="nop",
-                        out_dir=jobs_dir,
-                        trial_index=idx,
-                    )
-                )
-                oracle_runs.append(
-                    _run_harbor_pass(
-                        harbor_exe=harbor_exe,
-                        task_dir=task_dir,
-                        agent="oracle",
-                        out_dir=jobs_dir,
-                        trial_index=idx,
-                    )
-                )
-            else:
-                nop_runs.append(
-                    _run_local_worktree_pass(
-                        repo_dir=repo_dir,
-                        base_commit=base_commit,
-                        task_dir=task_dir,
-                        agent="nop",
-                        trial_index=idx,
-                        python_exe=python_exe,
-                    )
-                )
-                oracle_runs.append(
-                    _run_local_worktree_pass(
-                        repo_dir=repo_dir,
-                        base_commit=base_commit,
-                        task_dir=task_dir,
-                        agent="oracle",
-                        trial_index=idx,
-                        python_exe=python_exe,
-                    )
-                )
-
-        task_reports.append(
-            TaskValidationReport(
-                slug=task_dir.name,
-                task_dir=str(task_dir),
-                base_commit=base_commit,
-                category=str(meta.get("category", "unknown")),
-                difficulty=str(meta.get("difficulty", "unknown")),
-                lint_passed=len(lint_errors) == 0,
-                lint_errors=lint_errors,
-                nop_runs=nop_runs,
-                oracle_runs=oracle_runs,
-                repeatable_nop_zero=all(r.passed_expectation for r in nop_runs),
-                repeatable_oracle_one=all(r.passed_expectation for r in oracle_runs),
+    def run_trial(package: TaskPackage, agent: str, trial_index: int) -> TrialRunSummary:
+        if has_docker:
+            return run_harbor_trial(
+                harbor_executable=harbor_executable, package=package, agent=agent,
+                jobs_dir=jobs_dir, logs_dir=run_logs_dir, trial_index=trial_index,
             )
+        return run_local_trial(
+            repo_dir=repo_dir, package=package, agent=agent, trial_index=trial_index,
+            python_executable=python_executable, logs_dir=run_logs_dir,
         )
 
-    evidence = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
-        "foundation_repo": foundation.repo,
-        "base_commit": foundation.base_commit,
-        "execution_mode": "harbor-docker" if has_docker else "local-worktree",
-        "docker_available": has_docker,
-        "repeat_trials": repeat,
-        "total_tasks": len(task_reports),
-        "distinct_categories": sorted({r.category for r in task_reports}),
-        "all_lint_passed": all(r.lint_passed for r in task_reports),
-        "all_nop_zero": all(r.repeatable_nop_zero for r in task_reports),
-        "all_oracle_one": all(r.repeatable_oracle_one for r in task_reports),
-        "tasks": [asdict(r) for r in task_reports],
-    }
-
-    evidence_dir.mkdir(parents=True, exist_ok=True)
-    (evidence_dir / "evidence.json").write_text(
-        json.dumps(evidence, indent=2) + "\n", encoding="utf-8"
-    )
-    (evidence_dir / "evidence.md").write_text(
-        _render_markdown_evidence(evidence), encoding="utf-8"
-    )
-    return evidence
-
-
-def _render_markdown_evidence(evidence: dict[str, Any]) -> str:
-    lines = [
-        "# Harbor Track 1 Validation Evidence",
-        "",
-        f"- **Foundation Repo**: `{evidence['foundation_repo']}`",
-        f"- **Base Commit**: `{evidence['base_commit']}`",
-        f"- **Execution Mode**: `{evidence['execution_mode']}`",
-        f"- **Repeat Trials per Agent**: `{evidence['repeat_trials']}`",
-        f"- **Total Tasks**: `{evidence['total_tasks']}`",
-        f"- **Distinct Categories**: `{', '.join(evidence['distinct_categories'])}`",
-        f"- **All Harbor Lint Passed**: `{evidence['all_lint_passed']}`",
-        f"- **All `nop` Runs = 0.0**: `{evidence['all_nop_zero']}`",
-        f"- **All `oracle` Runs = 1.0**: `{evidence['all_oracle_one']}`",
-        "",
-        "| Task | Category | Lint | `nop` Rewards | `oracle` Rewards |",
-        "| --- | --- | --- | --- | --- |",
-    ]
-    for task in evidence["tasks"]:
-        nop_vals = ", ".join(str(r["reward"]) for r in task["nop_runs"])
-        oracle_vals = ", ".join(str(r["reward"]) for r in task["oracle_runs"])
-        lint_label = "PASS" if task["lint_passed"] else "FAIL"
-        lines.append(
-            f"| `{task['slug']}` | `{task['category']}` | {lint_label} | {nop_vals} | {oracle_vals} |"
+    def record(package: TaskPackage, summary: TrialRunSummary) -> None:
+        writer.append({"kind": "trial", "run_id": run_id, "slug": package.slug, "at": utc_now(), **asdict(summary)})
+        status = "ok" if summary.passed_expectation else "UNEXPECTED"
+        print(
+            f"[validate] {package.slug} {summary.agent}#{summary.trial_index}: "
+            f"reward={summary.reward} ({status}, {summary.duration_seconds}s)",
+            file=sys.stderr,
         )
-    lines.append("")
-    return "\n".join(lines)
+
+    with ThreadPoolExecutor(max_workers=max(1, parallel_jobs)) as executor:
+        futures = {executor.submit(run_trial, *spec): spec for spec in trial_specs}
+        for future in as_completed(futures):
+            package, agent, trial_index = futures[future]
+            try:
+                summary = future.result()
+            except Exception as error:  # noqa: BLE001 - recorded as a failed trial
+                summary = TrialRunSummary(
+                    agent=agent, trial_index=trial_index, reward=None, regression_passed=None,
+                    regression_count=None, feature_passed=None, feature_total=None,
+                    passed_expectation=False, mode=execution_mode, duration_seconds=0.0,
+                    log_path="", error=f"{type(error).__name__}: {error}",
+                )
+            record(package, summary)
+
+    return write_validation_summaries(evidence_dir, run_id)

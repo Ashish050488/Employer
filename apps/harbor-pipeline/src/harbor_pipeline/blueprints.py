@@ -24,9 +24,8 @@ class TaskBlueprint:
     description: str
     proposed_symbols: list[str]
     instruction_md: str
-    test_filename: str
+    novelty_markers: tuple[str, ...]
     test_code: str
-    test_node_ids: list[str]
     apply_solution: Callable[[Path], None]
 
 
@@ -36,7 +35,19 @@ def _replace_once(file_path: Path, target: str, replacement: str) -> None:
         raise RuntimeError(f"Anchor not found in {file_path}: {target[:80]!r}")
     if text.count(target) != 1:
         raise RuntimeError(f"Anchor matched multiple times in {file_path}: {target[:80]!r}")
-    file_path.write_text(text.replace(target, replacement, 1), encoding="utf-8")
+    file_path.write_text(text.replace(target, replacement, 1), encoding="utf-8", newline="\n")
+
+
+def _replace_exactly(file_path: Path, target: str, replacement: str, expected_count: int) -> None:
+    """Replace every occurrence of ``target`` after asserting how many there are."""
+    text = file_path.read_text(encoding="utf-8")
+    actual_count = text.count(target)
+    if actual_count != expected_count:
+        raise RuntimeError(
+            f"Anchor expected {expected_count} times in {file_path}, found {actual_count}: "
+            f"{target[:80]!r}"
+        )
+    file_path.write_text(text.replace(target, replacement), encoding="utf-8", newline="\n")
 
 
 # ---------------------------------------------------------------------------
@@ -485,6 +496,24 @@ def test_mutually_exclusive_resilient_parsing_does_not_fail():
     with cli.make_context("cli", ["--a", "--b"], resilient_parsing=True) as ctx:
         assert ctx.params["a"] is True
         assert ctx.params["b"] is True
+
+
+def test_mutually_exclusive_resolves_kebab_short_and_secondary_references(runner):
+    @click.command()
+    @click.option("--yaml-out", is_flag=True)
+    @click.option("-q", "--quiet", is_flag=True)
+    @click.option("--color/--no-color", default=None)
+    @click.option("--verbose", is_flag=True, mutually_exclusive=["yaml-out", "-q", "--no-color"])
+    def cli(yaml_out, quiet, color, verbose):
+        click.echo("ok")
+
+    assert runner.invoke(cli, ["--verbose"]).exit_code == 0
+    assert runner.invoke(cli, ["--quiet", "--yaml-out", "--no-color"]).exit_code == 0
+
+    for conflicting in (["--yaml-out"], ["-q"], ["--quiet"], ["--no-color"]):
+        result = runner.invoke(cli, ["--verbose", *conflicting])
+        assert result.exit_code == 2, conflicting
+        assert "mutually exclusive" in result.output
 '''
 
 
@@ -701,6 +730,609 @@ def test_group_alias_conflicts_raise_value_error():
 '''
 
 
+# ---------------------------------------------------------------------------
+# Blueprint 4: Grouped option sections in --help output (formatting)
+# ---------------------------------------------------------------------------
+
+def _apply_help_sections_solution(repo_dir: Path) -> None:
+    core_py = repo_dir / "src" / "click" / "core.py"
+
+    _replace_once(
+        core_py,
+        "        show_envvar: bool = False,\n        deprecated: bool | str = False,\n        **attrs: t.Any,\n",
+        "        show_envvar: bool = False,\n        deprecated: bool | str = False,\n"
+        "        help_section: str | None = None,\n        **attrs: t.Any,\n",
+    )
+    _replace_once(
+        core_py,
+        "        self.show_envvar = show_envvar\n",
+        "        self.show_envvar = show_envvar\n\n"
+        "        if help_section is not None and (\n"
+        "            not isinstance(help_section, str) or not help_section.strip()\n"
+        "        ):\n"
+        "            raise ValueError(\"'help_section' must be a non-empty string or None.\")\n"
+        "        self.help_section = help_section\n",
+    )
+    _replace_once(
+        core_py,
+        '''        opts = []
+        for param in self.get_params(ctx):
+            rv = param.get_help_record(ctx)
+            if rv is not None and not isinstance(param, Argument):
+                opts.append(rv)
+
+        if opts:
+            with formatter.section(_("Options")):
+                formatter.write_dl(opts)
+''',
+        '''        opts = []
+        sections: dict[str, list[tuple[str, str]]] = {}
+        for param in self.get_params(ctx):
+            rv = param.get_help_record(ctx)
+            if rv is None or isinstance(param, Argument):
+                continue
+            section_name = getattr(param, "help_section", None)
+            if section_name:
+                sections.setdefault(section_name, []).append(rv)
+            else:
+                opts.append(rv)
+
+        if opts:
+            with formatter.section(_("Options")):
+                formatter.write_dl(opts)
+
+        for section_name, records in sections.items():
+            with formatter.section(section_name):
+                formatter.write_dl(records)
+''',
+    )
+
+
+HELP_SECTIONS_INSTRUCTION = """# Group Options into Named Sections in `--help` Output
+
+Large command-line tools are hard to read when every option is listed under a single
+`Options:` heading. Add a way to group options into named help sections.
+
+## Requirements
+
+1. **Option Parameter**
+   - Add `help_section: str | None = None` to `click.Option.__init__` (and therefore to
+     `@click.option(...)`). Store it on the option as `self.help_section`.
+   - Passing an empty or whitespace-only string (or a non-string value) must raise
+     `ValueError` when the option is constructed.
+   - `Option.to_info_dict()` output must stay unchanged (do not add new keys); existing
+     tooling compares it exactly.
+2. **Help Rendering (`Command.format_options`)**
+   - Options without a `help_section` (including the automatic `--help` option) stay in
+     the regular `Options:` section, which is rendered first.
+   - Every distinct `help_section` value is rendered as its own section whose heading is
+     the section name followed by a colon (for example `Network:`), after `Options:`.
+   - Sections appear in the order in which their first visible option is declared on
+     the command; options inside a section keep their declaration order.
+   - Hidden options never appear, and a section whose options are all hidden must not
+     produce a heading.
+   - If every visible option has a section, the plain `Options:` section still contains
+     `--help`.
+   - For a `click.Group`, all option sections are rendered before the `Commands:` section.
+3. **Compatibility**
+   - Commands that do not use `help_section` must render exactly as before.
+"""
+
+HELP_SECTIONS_TESTS = '''import pytest
+
+import click
+
+
+def _build_cli():
+    @click.command()
+    @click.option("--verbose", is_flag=True, help="Chatty output.")
+    @click.option("--host", help_section="Network", help="Server host.")
+    @click.option("--user", help_section="Authentication", help="User name.")
+    @click.option("--port", type=int, help_section="Network", help="Server port.")
+    @click.option("--secret-tunnel", hidden=True, help_section="Network")
+    @click.option("--debug-dump", hidden=True, help_section="Internals")
+    def cli(verbose, host, user, port, secret_tunnel, debug_dump):
+        pass
+
+    return cli
+
+
+def test_help_sections_render_in_declaration_order(runner):
+    result = runner.invoke(_build_cli(), ["--help"])
+    assert result.exit_code == 0, result.output
+    output = result.output
+
+    options_index = output.index("Options:")
+    network_index = output.index("Network:")
+    authentication_index = output.index("Authentication:")
+    assert options_index < network_index < authentication_index
+
+    options_block = output[options_index:network_index]
+    assert "--verbose" in options_block
+    assert "--help" in options_block
+    assert "--host" not in options_block
+
+    network_block = output[network_index:authentication_index]
+    assert network_block.index("--host") < network_block.index("--port")
+    assert "--user" not in network_block
+
+    assert "--user" in output[authentication_index:]
+
+
+def test_help_sections_skip_hidden_options(runner):
+    output = runner.invoke(_build_cli(), ["--help"]).output
+    assert "--secret-tunnel" not in output
+    assert "--debug-dump" not in output
+    assert "Internals:" not in output
+
+
+def test_help_sections_all_sectioned_keeps_help_in_options(runner):
+    @click.command()
+    @click.option("--name", help_section="Identity")
+    def cli(name):
+        pass
+
+    output = runner.invoke(cli, ["--help"]).output
+    options_index = output.index("Options:")
+    identity_index = output.index("Identity:")
+    assert options_index < identity_index
+    assert "--help" in output[options_index:identity_index]
+    assert "--name" in output[identity_index:]
+
+
+def test_help_sections_render_before_group_commands(runner):
+    @click.group()
+    @click.option("--profile", help_section="Configuration")
+    def cli(profile):
+        pass
+
+    @cli.command()
+    def deploy():
+        pass
+
+    output = runner.invoke(cli, ["--help"]).output
+    assert output.index("Options:") < output.index("Configuration:") < output.index("Commands:")
+
+
+def test_help_section_validation_and_info_dict():
+    option = click.Option(["--level"], help_section="Logging")
+    assert option.help_section == "Logging"
+    assert "help_section" not in option.to_info_dict()
+    assert click.Option(["--plain"]).help_section is None
+
+    for bad_value in ["", "   "]:
+        with pytest.raises(ValueError):
+            click.Option(["--broken"], help_section=bad_value)
+'''
+
+
+# ---------------------------------------------------------------------------
+# Blueprint 5: Bounded retries for interactive prompts (termui)
+# ---------------------------------------------------------------------------
+
+def _apply_prompt_max_attempts_solution(repo_dir: Path) -> None:
+    termui_py = repo_dir / "src" / "click" / "termui.py"
+    core_py = repo_dir / "src" / "click" / "core.py"
+
+    _replace_exactly(
+        termui_py,
+        "    err: bool = False,\n    show_choices: bool = True,\n)",
+        "    err: bool = False,\n    show_choices: bool = True,\n    max_attempts: int | None = None,\n)",
+        expected_count=3,
+    )
+    _replace_once(
+        termui_py,
+        "    if value_proc is None:\n        value_proc = convert_type(type, default)\n",
+        "    failed_attempts = _validate_max_attempts(max_attempts)\n\n"
+        "    def register_failed_attempt() -> None:\n"
+        "        failed_attempts[0] += 1\n"
+        "        if max_attempts is not None and failed_attempts[0] >= max_attempts:\n"
+        '            echo(_("Error: Too many invalid attempts."), err=err)\n'
+        "            raise Abort()\n\n"
+        "    if value_proc is None:\n        value_proc = convert_type(type, default)\n",
+    )
+    _replace_once(
+        termui_py,
+        '            echo(_("Error: {message}").format(message=message), err=err)\n            continue\n',
+        '            echo(_("Error: {message}").format(message=message), err=err)\n'
+        "            register_failed_attempt()\n            continue\n",
+    )
+    _replace_once(
+        termui_py,
+        '        echo(_("Error: The two entered values do not match."), err=err)\n',
+        '        echo(_("Error: The two entered values do not match."), err=err)\n'
+        "        register_failed_attempt()\n",
+    )
+    _replace_once(
+        termui_py,
+        "    show_default: bool = True,\n    err: bool = False,\n) -> bool:\n",
+        "    show_default: bool = True,\n    err: bool = False,\n    max_attempts: int | None = None,\n) -> bool:\n",
+    )
+    _replace_once(
+        termui_py,
+        "    prompt = _build_prompt(\n        text,\n        prompt_suffix,\n        show_default,\n"
+        '        "y/n" if default is None',
+        "    failed_attempts = _validate_max_attempts(max_attempts)\n"
+        "    prompt = _build_prompt(\n        text,\n        prompt_suffix,\n        show_default,\n"
+        '        "y/n" if default is None',
+    )
+    _replace_once(
+        termui_py,
+        '            echo(_("Error: invalid input"), err=err)\n            continue\n',
+        '            echo(_("Error: invalid input"), err=err)\n'
+        "            failed_attempts[0] += 1\n"
+        "            if max_attempts is not None and failed_attempts[0] >= max_attempts:\n"
+        '                echo(_("Error: Too many invalid attempts."), err=err)\n'
+        "                raise Abort()\n"
+        "            continue\n",
+    )
+    _replace_once(
+        termui_py,
+        "@t.overload\ndef prompt(\n    text: str,\n    default: str | None = None,\n",
+        "def _validate_max_attempts(max_attempts: int | None) -> list[int]:\n"
+        "    if max_attempts is not None and (\n"
+        "        isinstance(max_attempts, bool)\n"
+        "        or not isinstance(max_attempts, int)\n"
+        "        or max_attempts < 1\n"
+        "    ):\n"
+        "        raise ValueError(\"'max_attempts' must be a positive integer or None.\")\n"
+        "    return [0]\n\n\n"
+        "@t.overload\ndef prompt(\n    text: str,\n    default: str | None = None,\n",
+    )
+
+    _replace_once(
+        core_py,
+        "        show_envvar: bool = False,\n        deprecated: bool | str = False,\n        **attrs: t.Any,\n",
+        "        show_envvar: bool = False,\n        deprecated: bool | str = False,\n"
+        "        prompt_max_attempts: int | None = None,\n        **attrs: t.Any,\n",
+    )
+    _replace_once(
+        core_py,
+        "        self.show_envvar = show_envvar\n",
+        "        self.show_envvar = show_envvar\n        self.prompt_max_attempts = prompt_max_attempts\n",
+    )
+    _replace_once(
+        core_py,
+        "            return confirm(self.prompt, default)\n",
+        "            return confirm(\n"
+        "                self.prompt, default, max_attempts=self.prompt_max_attempts\n"
+        "            )\n",
+    )
+    _replace_once(
+        core_py,
+        "            confirmation_prompt=self.confirmation_prompt,\n"
+        "            value_proc=lambda x: self.process_value(ctx, x),\n",
+        "            confirmation_prompt=self.confirmation_prompt,\n"
+        "            value_proc=lambda x: self.process_value(ctx, x),\n"
+        "            max_attempts=self.prompt_max_attempts,\n",
+    )
+
+
+PROMPT_MAX_ATTEMPTS_INSTRUCTION = """# Bound the Number of Invalid Answers Accepted by Interactive Prompts
+
+`click.prompt()` and `click.confirm()` currently re-ask forever when the user types an
+invalid value. Unattended scripts and kiosks need a way to give up after a fixed number
+of invalid answers.
+
+## Requirements
+
+1. **`click.prompt(..., max_attempts=None)`**
+   - Add a keyword parameter `max_attempts: int | None = None`.
+   - `None` keeps today's behaviour (unlimited retries).
+   - Each answer that fails type conversion / `value_proc` counts as one failed attempt.
+     The usual `Error: ...` message for that answer is still printed.
+   - When `confirmation_prompt` is enabled, a confirmation that does not match also
+     counts as one failed attempt (after the usual mismatch error message).
+   - Empty input that is re-asked because there is no default does **not** count.
+   - When the number of failed attempts reaches `max_attempts`, print
+     `Error: Too many invalid attempts.` (to the same stream as other prompt errors) and
+     raise `click.Abort`. Inside a command this surfaces as exit code `1` with
+     `Aborted!`.
+2. **`click.confirm(..., max_attempts=None)`**
+   - Same parameter and semantics: each answer that is not a recognised yes/no answer
+     counts as a failed attempt.
+3. **Validation**
+   - `max_attempts` must be `None` or an integer `>= 1` (booleans are rejected). Any
+     other value raises `ValueError` as soon as `prompt()` / `confirm()` is called,
+     before any input is read.
+4. **Options**
+   - Add `prompt_max_attempts: int | None = None` to `click.Option` and store it as
+     `self.prompt_max_attempts`. When the option prompts (including the yes/no
+     confirmation used for boolean flags) the value is forwarded as `max_attempts`.
+"""
+
+PROMPT_MAX_ATTEMPTS_TESTS = '''import pytest
+
+import click
+
+
+def test_prompt_aborts_after_max_attempts(runner):
+    @click.command()
+    def cli():
+        value = click.prompt("Port", type=int, max_attempts=2)
+        click.echo(f"port={value}")
+
+    result = runner.invoke(cli, input="abc\\nxyz\\n42\\n")
+    assert result.exit_code == 1
+    assert result.output.count("is not a valid integer") == 2
+    assert "Too many invalid attempts." in result.output
+    assert "Aborted!" in result.output
+    assert "port=" not in result.output
+
+
+def test_prompt_succeeds_within_limit_and_ignores_empty_input(runner):
+    @click.command()
+    def cli():
+        value = click.prompt("Port", type=int, max_attempts=2)
+        click.echo(f"port={value}")
+
+    result = runner.invoke(cli, input="\\n\\nabc\\n\\n7\\n")
+    assert result.exit_code == 0, result.output
+    assert "port=7" in result.output
+    assert "Too many invalid attempts." not in result.output
+
+
+def test_prompt_confirmation_mismatch_counts_as_attempt(runner):
+    @click.command()
+    def cli():
+        value = click.prompt("Password", confirmation_prompt=True, max_attempts=2)
+        click.echo(f"value={value}")
+
+    result = runner.invoke(cli, input="one\\ntwo\\nthree\\nfour\\n")
+    assert result.exit_code == 1
+    assert result.output.count("The two entered values do not match.") == 2
+    assert "Too many invalid attempts." in result.output
+
+
+def test_confirm_max_attempts(runner):
+    @click.command()
+    def cli():
+        answer = click.confirm("Continue?", max_attempts=2)
+        click.echo(f"answer={answer}")
+
+    aborted = runner.invoke(cli, input="maybe\\nperhaps\\ny\\n")
+    assert aborted.exit_code == 1
+    assert aborted.output.count("Error: invalid input") == 2
+    assert "Too many invalid attempts." in aborted.output
+
+    accepted = runner.invoke(cli, input="maybe\\ny\\n")
+    assert accepted.exit_code == 0
+    assert "answer=True" in accepted.output
+
+
+def test_option_prompt_max_attempts_and_validation(runner):
+    @click.command()
+    @click.option("--count", type=int, prompt=True, prompt_max_attempts=3)
+    @click.option("--force", is_flag=True, prompt=True, prompt_max_attempts=1)
+    def cli(count, force):
+        click.echo(f"count={count} force={force}")
+
+    exhausted = runner.invoke(cli, input="a\\nb\\nc\\n")
+    assert exhausted.exit_code == 1
+    assert exhausted.output.count("is not a valid integer") == 3
+    assert "Too many invalid attempts." in exhausted.output
+
+    flag_exhausted = runner.invoke(cli, input="5\\nnope\\n")
+    assert flag_exhausted.exit_code == 1
+    assert "Too many invalid attempts." in flag_exhausted.output
+
+    ok = runner.invoke(cli, input="x\\n5\\ny\\n")
+    assert ok.exit_code == 0, ok.output
+    assert "count=5 force=True" in ok.output
+
+    for bad_value in [0, -1, True, 1.5]:
+        with pytest.raises(ValueError):
+            click.prompt("Value", max_attempts=bad_value)
+        with pytest.raises(ValueError):
+            click.confirm("Value?", max_attempts=bad_value)
+'''
+
+
+# ---------------------------------------------------------------------------
+# Blueprint 6: Read option values from files named by <ENVVAR>_FILE (environment)
+# ---------------------------------------------------------------------------
+
+def _apply_envvar_file_solution(repo_dir: Path) -> None:
+    core_py = repo_dir / "src" / "click" / "core.py"
+
+    _replace_once(
+        core_py,
+        "        show_envvar: bool = False,\n        deprecated: bool | str = False,\n        **attrs: t.Any,\n",
+        "        show_envvar: bool = False,\n        deprecated: bool | str = False,\n"
+        "        envvar_file: bool = False,\n        **attrs: t.Any,\n",
+    )
+    _replace_once(
+        core_py,
+        "        self.show_envvar = show_envvar\n",
+        "        self.show_envvar = show_envvar\n        self.envvar_file = envvar_file\n",
+    )
+    _replace_once(
+        core_py,
+        "        rv = super().resolve_envvar_value(ctx)\n\n        if rv is not None:\n            return rv\n\n"
+        "        if self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name:\n",
+        "        if self.envvar_file:\n"
+        "            return self._resolve_envvar_or_file_value(ctx)\n\n"
+        "        rv = super().resolve_envvar_value(ctx)\n\n        if rv is not None:\n            return rv\n\n"
+        "        if self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name:\n",
+    )
+    _replace_once(
+        core_py,
+        "    def value_from_envvar(self, ctx: Context) -> t.Any:\n"
+        '        """For :class:`Option`, this method processes',
+        '''    def _candidate_envvar_names(self, ctx: Context) -> list[str]:
+        names: list[str] = []
+        if self.envvar:
+            if isinstance(self.envvar, str):
+                names.append(self.envvar)
+            else:
+                names.extend(self.envvar)
+        if self.allow_from_autoenv and ctx.auto_envvar_prefix is not None and self.name:
+            names.append(f"{ctx.auto_envvar_prefix}_{self.name.upper()}")
+        return names
+
+    def _resolve_envvar_or_file_value(self, ctx: Context) -> str | None:
+        for name in self._candidate_envvar_names(ctx):
+            direct_value = os.environ.get(name)
+            if direct_value:
+                return direct_value
+
+            file_variable = f"{name}_FILE"
+            file_path = os.environ.get(file_variable)
+            if not file_path:
+                continue
+
+            try:
+                with open(file_path, encoding="utf-8") as file_handle:
+                    content = file_handle.read()
+            except OSError as error:
+                raise BadParameter(
+                    _(
+                        "Could not read file {path!r} named by environment"
+                        " variable {variable}: {error}"
+                    ).format(path=file_path, variable=file_variable, error=error),
+                    ctx=ctx,
+                    param=self,
+                ) from error
+
+            if content.endswith("\\r\\n"):
+                content = content[:-2]
+            elif content.endswith("\\n"):
+                content = content[:-1]
+
+            if content:
+                return content
+
+        return None
+
+    def value_from_envvar(self, ctx: Context) -> t.Any:
+        """For :class:`Option`, this method processes''',
+    )
+
+
+ENVVAR_FILE_INSTRUCTION = """# Load Option Values from Files Named by `<ENVVAR>_FILE`
+
+Container platforms (Docker secrets, Kubernetes) commonly mount secrets as files and
+expose the *path* through an environment variable such as `DATABASE_PASSWORD_FILE`.
+Add opt-in support for this convention to `click.Option`.
+
+## Requirements
+
+1. **Option Parameter**
+   - Add `envvar_file: bool = False` to `click.Option.__init__` (and `@click.option`).
+     Store it as `self.envvar_file`. `Option.to_info_dict()` output must stay unchanged
+     (do not add new keys); existing tooling compares it exactly.
+   - When `envvar_file` is `False`, environment variable handling is unchanged.
+2. **Resolution Rules (when `envvar_file=True`)**
+   - Candidate environment variable names are, in order: the option's `envvar` value(s)
+     (a single string or a sequence), followed by the automatic
+     `<auto_envvar_prefix>_<NAME>` variable when auto env vars apply to the option.
+   - For each candidate `NAME`, in order:
+     - if `NAME` is set to a non-empty value, that value is used;
+     - otherwise, if `NAME_FILE` is set to a non-empty path, the file is read as UTF-8
+       text, exactly one trailing line ending (`\\n` or `\\r\\n`) is removed, and the
+       result is used unless it is empty (an empty file is treated like an unset variable
+       and resolution continues with the next candidate).
+   - A value read from a file is reported as `ParameterSource.ENVIRONMENT` and goes
+     through the option's normal type conversion.
+   - If `NAME_FILE` points to a file that cannot be read, fail with `click.BadParameter`
+     (exit code `2`) whose message contains the name of the `NAME_FILE` variable.
+   - Values given on the command line still take precedence over all environment input.
+"""
+
+ENVVAR_FILE_TESTS = '''import click
+from click.core import ParameterSource
+
+
+def _build_cli():
+    @click.command()
+    @click.option("--token", envvar="APP_TOKEN", envvar_file=True, default="none")
+    @click.pass_context
+    def cli(ctx, token):
+        source = ctx.get_parameter_source("token")
+        click.echo(f"token={token} source={source.name}")
+
+    return cli
+
+
+def test_envvar_file_reads_secret_and_strips_one_newline(runner, tmp_path):
+    secret_file = tmp_path / "token.txt"
+    secret_file.write_bytes(b"s3cret value\\n")
+
+    result = runner.invoke(_build_cli(), [], env={"APP_TOKEN_FILE": str(secret_file)})
+    assert result.exit_code == 0, result.output
+    assert result.output.strip() == "token=s3cret value source=ENVIRONMENT"
+
+    crlf_file = tmp_path / "crlf.txt"
+    crlf_file.write_bytes(b"line-one\\r\\n")
+    crlf = runner.invoke(_build_cli(), [], env={"APP_TOKEN_FILE": str(crlf_file)})
+    assert "token=line-one source=ENVIRONMENT" in crlf.output
+
+
+def test_envvar_file_precedence_rules(runner, tmp_path):
+    secret_file = tmp_path / "token.txt"
+    secret_file.write_text("from-file\\n", encoding="utf-8")
+    environment = {"APP_TOKEN": "from-variable", "APP_TOKEN_FILE": str(secret_file)}
+
+    direct = runner.invoke(_build_cli(), [], env=environment)
+    assert "token=from-variable" in direct.output
+
+    command_line = runner.invoke(_build_cli(), ["--token", "from-cli"], env=environment)
+    assert "token=from-cli source=COMMANDLINE" in command_line.output
+
+    empty_file = tmp_path / "empty.txt"
+    empty_file.write_text("", encoding="utf-8")
+    empty = runner.invoke(_build_cli(), [], env={"APP_TOKEN_FILE": str(empty_file)})
+    assert "token=none source=DEFAULT" in empty.output
+
+
+def test_envvar_file_with_multiple_names_and_auto_prefix(runner, tmp_path):
+    port_file = tmp_path / "port.txt"
+    port_file.write_text("8080\\n", encoding="utf-8")
+
+    @click.command()
+    @click.option("--port", type=int, envvar=["PRIMARY_PORT", "SECONDARY_PORT"], envvar_file=True)
+    @click.option("--region", envvar_file=True)
+    def cli(port, region):
+        click.echo(f"port={port!r} region={region!r}")
+
+    result = runner.invoke(
+        cli,
+        [],
+        auto_envvar_prefix="SERVICE",
+        env={
+            "SECONDARY_PORT_FILE": str(port_file),
+            "SERVICE_REGION_FILE": str(port_file),
+        },
+    )
+    assert result.exit_code == 0, result.output
+    assert "port=8080 region='8080'" in result.output
+
+
+def test_envvar_file_unreadable_file_is_usage_error(runner, tmp_path):
+    missing = tmp_path / "does-not-exist.txt"
+    result = runner.invoke(_build_cli(), [], env={"APP_TOKEN_FILE": str(missing)})
+    assert result.exit_code == 2
+    assert "APP_TOKEN_FILE" in result.output
+
+
+def test_envvar_file_is_opt_in(runner, tmp_path):
+    secret_file = tmp_path / "token.txt"
+    secret_file.write_text("ignored\\n", encoding="utf-8")
+
+    @click.command()
+    @click.option("--token", envvar="APP_TOKEN", default="none")
+    def cli(token):
+        click.echo(f"token={token}")
+
+    result = runner.invoke(cli, [], env={"APP_TOKEN_FILE": str(secret_file)})
+    assert result.output.strip() == "token=none"
+    option = cli.params[0]
+    assert option.envvar_file is False
+    assert click.Option(["--x"], envvar_file=True).envvar_file is True
+    assert "envvar_file" not in click.Option(["--x"], envvar_file=True).to_info_dict()
+'''
+
+
 BLUEPRINTS: list[TaskBlueprint] = [
     TaskBlueprint(
         slug="click-duration-param-type",
@@ -709,16 +1341,9 @@ BLUEPRINTS: list[TaskBlueprint] = [
         difficulty="medium",
         description="Parse human-readable duration strings (ms, s, m, h, d, w) into timedelta with bounds and shell completion.",
         proposed_symbols=["Duration", "DURATION"],
+        novelty_markers=("class Duration(", "DURATION:"),
         instruction_md=DURATION_INSTRUCTION,
-        test_filename="test_feature_duration.py",
         test_code=DURATION_TESTS,
-        test_node_ids=[
-            "tests/test_feature_duration.py::test_duration_basic_and_composite_units",
-            "tests/test_feature_duration.py::test_duration_bounds_and_negative_handling",
-            "tests/test_feature_duration.py::test_duration_allow_negative_and_passthrough",
-            "tests/test_feature_duration.py::test_duration_invalid_inputs_and_constructor_validation",
-            "tests/test_feature_duration.py::test_duration_metadata_and_shell_complete",
-        ],
         apply_solution=_apply_duration_solution,
     ),
     TaskBlueprint(
@@ -728,15 +1353,9 @@ BLUEPRINTS: list[TaskBlueprint] = [
         difficulty="medium",
         description="Support Option(..., mutually_exclusive=[...]) validation across CLI flags, envvars, and prompts.",
         proposed_symbols=[],
+        novelty_markers=("mutually_exclusive",),
         instruction_md=MUTUALLY_EXCLUSIVE_INSTRUCTION,
-        test_filename="test_feature_mutually_exclusive.py",
         test_code=MUTUALLY_EXCLUSIVE_TESTS,
-        test_node_ids=[
-            "tests/test_feature_mutually_exclusive.py::test_mutually_exclusive_flags_reject_both",
-            "tests/test_feature_mutually_exclusive.py::test_mutually_exclusive_accepts_flag_string_and_ignores_default",
-            "tests/test_feature_mutually_exclusive.py::test_mutually_exclusive_detects_envvar_conflict",
-            "tests/test_feature_mutually_exclusive.py::test_mutually_exclusive_resilient_parsing_does_not_fail",
-        ],
         apply_solution=_apply_mutually_exclusive_solution,
     ),
     TaskBlueprint(
@@ -746,14 +1365,45 @@ BLUEPRINTS: list[TaskBlueprint] = [
         difficulty="medium",
         description="Allow registering subcommand aliases on click.Group with canonical resolution and conflict checking.",
         proposed_symbols=[],
+        novelty_markers=("aliases",),
         instruction_md=ALIASES_INSTRUCTION,
-        test_filename="test_feature_command_aliases.py",
         test_code=ALIASES_TESTS,
-        test_node_ids=[
-            "tests/test_feature_command_aliases.py::test_group_command_and_subgroup_aliases",
-            "tests/test_feature_command_aliases.py::test_add_command_aliases_and_help_listing",
-            "tests/test_feature_command_aliases.py::test_group_alias_conflicts_raise_value_error",
-        ],
         apply_solution=_apply_command_aliases_solution,
+    ),
+    TaskBlueprint(
+        slug="click-help-option-sections",
+        title="Group Options into Named Sections in --help Output",
+        category="formatting",
+        difficulty="medium",
+        description="Render options with a help_section into their own titled help sections after Options, in declaration order.",
+        proposed_symbols=[],
+        novelty_markers=("help_section",),
+        instruction_md=HELP_SECTIONS_INSTRUCTION,
+        test_code=HELP_SECTIONS_TESTS,
+        apply_solution=_apply_help_sections_solution,
+    ),
+    TaskBlueprint(
+        slug="click-prompt-max-attempts",
+        title="Bound the Number of Invalid Answers Accepted by Interactive Prompts",
+        category="termui",
+        difficulty="medium",
+        description="Add max_attempts to click.prompt and click.confirm (and prompt_max_attempts to Option) that aborts after repeated invalid input.",
+        proposed_symbols=[],
+        novelty_markers=("max_attempts",),
+        instruction_md=PROMPT_MAX_ATTEMPTS_INSTRUCTION,
+        test_code=PROMPT_MAX_ATTEMPTS_TESTS,
+        apply_solution=_apply_prompt_max_attempts_solution,
+    ),
+    TaskBlueprint(
+        slug="click-envvar-file-values",
+        title="Load Option Values from Files Named by ENVVAR_FILE",
+        category="environment",
+        difficulty="medium",
+        description="Opt-in Option(envvar_file=True) reading secrets from files whose path is given by <NAME>_FILE environment variables.",
+        proposed_symbols=[],
+        novelty_markers=("envvar_file", '_FILE"'),
+        instruction_md=ENVVAR_FILE_INSTRUCTION,
+        test_code=ENVVAR_FILE_TESTS,
+        apply_solution=_apply_envvar_file_solution,
     ),
 ]

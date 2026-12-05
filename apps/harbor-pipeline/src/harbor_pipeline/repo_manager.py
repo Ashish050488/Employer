@@ -4,12 +4,38 @@ from __future__ import annotations
 
 import ast
 import os
+import platform
 import shutil
 import subprocess
-from dataclasses import dataclass
+import sys
+import threading
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from .config import CACHE_DIR, FoundationConfig
+from .config import (
+    CACHE_DIR,
+    DEFAULT_LOGS_DIR,
+    PYTEST_VERSION,
+    REGRESSION_EXCLUSIONS,
+    FoundationConfig,
+)
+from .process_runner import parse_pytest_summary_line, run_streamed
+
+# `git worktree add/remove/prune` mutate shared metadata in the main repository, so
+# they are serialized when validations run in parallel.
+_WORKTREE_LOCK = threading.Lock()
+
+
+@dataclass(frozen=True)
+class RegressionCollection:
+    """Passing upstream tests at base_commit plus how they were collected."""
+
+    node_ids: list[str]
+    excluded: dict[str, str]
+    python_version: str
+    pytest_version: str
+    platform_name: str
+    skipped_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -19,20 +45,27 @@ class CodebaseContext:
     repo: str
     base_commit: str
     source_files: list[str]
-    exported_symbols: list[str]
+    exported_symbols: frozenset[str]
     recent_commits: list[str]
-    regression_tests: list[str]
+    regression: RegressionCollection
+    upstream_refs_checked: list[str] = field(default_factory=list)
+
+    @property
+    def regression_tests(self) -> list[str]:
+        return self.regression.node_ids
 
 
-def _run_git(args: list[str], cwd: Path) -> str:
-    proc = subprocess.run(
+def run_git(args: list[str], cwd: Path) -> str:
+    """Run a git command and return its stripped stdout."""
+    process = subprocess.run(
         ["git", *args],
         cwd=str(cwd),
         capture_output=True,
         text=True,
+        encoding="utf-8",
         check=True,
     )
-    return proc.stdout.strip()
+    return process.stdout.strip()
 
 
 def ensure_base_repo(
@@ -40,21 +73,32 @@ def ensure_base_repo(
     cache_dir: Path = CACHE_DIR,
     ref: str | None = None,
 ) -> tuple[Path, str]:
-    """Ensure the foundation repository is cloned and checked out at base_commit."""
+    """Ensure the foundation repository is cloned and checked out at base_commit.
+
+    The clone is forced to LF line endings so generated patches and mutants are
+    byte-identical to what the Linux Docker image sees, regardless of the host's
+    global ``core.autocrlf`` setting.
+    """
     cache_dir.mkdir(parents=True, exist_ok=True)
     repo_dir = cache_dir / foundation.slug
     target_ref = ref or foundation.base_commit
 
     if not (repo_dir / ".git").exists():
         subprocess.run(
-            ["git", "clone", foundation.repo_url, str(repo_dir)],
+            ["git", "-c", "core.autocrlf=false", "clone", foundation.repo_url, str(repo_dir)],
             check=True,
             capture_output=True,
             text=True,
         )
 
-    _run_git(["checkout", "--detach", target_ref], cwd=repo_dir)
-    sha = _run_git(["rev-parse", "HEAD"], cwd=repo_dir)
+    if run_git(["config", "--local", "--default", "", "--get", "core.autocrlf"], repo_dir) != "false":
+        run_git(["config", "core.autocrlf", "false"], repo_dir)
+        run_git(["config", "core.eol", "lf"], repo_dir)
+        run_git(["rm", "-rq", "--cached", "."], repo_dir)
+        run_git(["reset", "-q", "--hard"], repo_dir)
+
+    run_git(["checkout", "-q", "--detach", target_ref], cwd=repo_dir)
+    sha = run_git(["rev-parse", "HEAD"], cwd=repo_dir)
     if len(sha) != 40:
         raise ValueError(f"Expected 40-char commit hash, got {sha!r}")
     return repo_dir, sha
@@ -64,102 +108,198 @@ def create_worktree(repo_dir: Path, base_commit: str, worktree_dir: Path) -> Pat
     """Create a clean detached git worktree at base_commit."""
     remove_worktree(repo_dir, worktree_dir)
     worktree_dir.parent.mkdir(parents=True, exist_ok=True)
-    _run_git(
-        ["worktree", "add", "--detach", str(worktree_dir), base_commit],
-        cwd=repo_dir,
-    )
+    with _WORKTREE_LOCK:
+        run_git(["worktree", "add", "--detach", str(worktree_dir), base_commit], cwd=repo_dir)
     return worktree_dir
 
 
 def remove_worktree(repo_dir: Path, worktree_dir: Path) -> None:
     """Remove an existing git worktree cleanly if present."""
-    if worktree_dir.exists():
+    with _WORKTREE_LOCK:
+        if worktree_dir.exists():
+            subprocess.run(
+                ["git", "worktree", "remove", "--force", str(worktree_dir)],
+                cwd=str(repo_dir),
+                capture_output=True,
+                text=True,
+            )
+            if worktree_dir.exists():
+                shutil.rmtree(worktree_dir, ignore_errors=True)
         subprocess.run(
-            ["git", "worktree", "remove", "--force", str(worktree_dir)],
+            ["git", "worktree", "prune"],
             cwd=str(repo_dir),
             capture_output=True,
             text=True,
         )
-        if worktree_dir.exists():
-            shutil.rmtree(worktree_dir, ignore_errors=True)
-    subprocess.run(
-        ["git", "worktree", "prune"],
-        cwd=str(repo_dir),
-        capture_output=True,
-        text=True,
-    )
 
 
-def collect_pytest_node_ids(repo_dir: Path, python_exe: str) -> list[str]:
-    """Collect existing pytest test node IDs that pass at base_commit."""
-    env = os.environ.copy()
-    env["PYTHONPATH"] = str(repo_dir / "src")
-    proc = subprocess.run(
-        [
-            python_exe,
-            "-m",
-            "pytest",
-            "-v",
-            "--tb=no",
-            "-k",
-            "not pager and not editor and not launch",
-        ],
-        cwd=str(repo_dir),
-        env=env,
+def git_diff_including_new_files(worktree: Path, exclude_paths: frozenset[str] = frozenset()) -> str:
+    """Return ``git diff`` of the worktree, including untracked (new) files.
+
+    New files are registered with ``git add --intent-to-add`` so they show up as
+    ``new file mode`` hunks that ``git apply`` can recreate.
+    """
+    untracked_output = run_git(["ls-files", "--others", "--exclude-standard"], worktree)
+    new_files = [path for path in untracked_output.splitlines() if path and path not in exclude_paths]
+    if new_files:
+        run_git(["add", "--intent-to-add", "--", *new_files], worktree)
+    process = subprocess.run(
+        ["git", "diff", "--no-color", "--no-ext-diff"],
+        cwd=str(worktree),
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        check=True,
     )
-    if proc.returncode not in (0, 1):
+    return process.stdout
+
+
+def pytest_environment(repo_dir: Path) -> dict[str, str]:
+    """Environment that imports click from the given checkout's ``src``."""
+    environment = os.environ.copy()
+    source_dir = str(repo_dir / "src")
+    existing = environment.get("PYTHONPATH")
+    environment["PYTHONPATH"] = source_dir + (os.pathsep + existing if existing else "")
+    environment.setdefault("PYTHONIOENCODING", "utf-8")
+    return environment
+
+
+def installed_pytest_version(python_executable: str) -> str:
+    process = subprocess.run(
+        [python_executable, "-c", "import pytest; print(pytest.__version__)"],
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return process.stdout.strip()
+
+
+def collect_passing_regression_tests(
+    repo_dir: Path,
+    python_executable: str,
+    logs_dir: Path = DEFAULT_LOGS_DIR,
+    exclusions: dict[str, str] | None = None,
+) -> RegressionCollection:
+    """Run the full upstream suite once and return every test that passes.
+
+    No sampling: every passing node id is kept, except entries matching
+    ``exclusions`` (documented environment-dependent tests).
+    """
+    active_exclusions = REGRESSION_EXCLUSIONS if exclusions is None else exclusions
+    pytest_version = installed_pytest_version(python_executable)
+    if pytest_version != PYTEST_VERSION:
         raise RuntimeError(
-            f"pytest baseline collection failed ({proc.returncode}): {proc.stderr or proc.stdout}"
+            f"Host pytest {pytest_version} does not match the Docker image pin {PYTEST_VERSION}. "
+            f"Run: pip install pytest=={PYTEST_VERSION}"
         )
-    node_ids: list[str] = []
-    for line in proc.stdout.splitlines():
-        stripped = line.strip()
-        if " PASSED" in stripped and "::" in stripped:
-            node_id = stripped.split(" PASSED", 1)[0].strip()
-            node_ids.append(node_id)
-    if not node_ids:
+
+    passed_node_ids: list[str] = []
+    seen_node_ids: set[str] = set()
+    skipped_count = 0
+
+    def handle_line(line: str) -> None:
+        nonlocal skipped_count
+        if line.startswith("SKIPPED"):
+            # Grouped summary lines look like "SKIPPED [4] tests/x.py:60: reason".
+            count_text = line.split("[", 1)[1].split("]", 1)[0] if line.startswith("SKIPPED [") else "1"
+            skipped_count += int(count_text) if count_text.isdigit() else 1
+            return
+        parsed = parse_pytest_summary_line(line)
+        if parsed is None:
+            return
+        outcome, node_id = parsed
+        if outcome == "PASSED" and node_id not in seen_node_ids:
+            seen_node_ids.add(node_id)
+            passed_node_ids.append(node_id)
+
+    result = run_streamed(
+        [python_executable, "-m", "pytest", "-q", "-rA", "--tb=no", "-p", "no:cacheprovider"],
+        cwd=repo_dir,
+        environment=pytest_environment(repo_dir),
+        log_path=logs_dir / "regression" / "base-suite.log",
+        on_line=handle_line,
+    )
+    if result.return_code not in (0, 1):
+        raise RuntimeError(
+            f"pytest baseline collection failed ({result.return_code}):\n{result.tail}"
+        )
+    if not passed_node_ids:
         raise RuntimeError("No passing baseline pytest node IDs were collected.")
-    return node_ids
+
+    kept = [
+        node_id
+        for node_id in passed_node_ids
+        if not any(pattern in node_id for pattern in active_exclusions)
+    ]
+    return RegressionCollection(
+        node_ids=kept,
+        excluded=dict(active_exclusions),
+        python_version=platform.python_version(),
+        pytest_version=pytest_version,
+        platform_name=f"{platform.system().lower()}-{platform.machine().lower()}",
+        skipped_count=skipped_count,
+    )
 
 
-def _extract_exported_symbols(init_file: Path) -> list[str]:
+def extract_exported_symbols(init_file: Path) -> frozenset[str]:
+    """Return the names re-exported from a package ``__init__``."""
     if not init_file.exists():
-        return []
+        return frozenset()
     tree = ast.parse(init_file.read_text(encoding="utf-8"))
-    symbols: list[str] = []
+    symbols: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.ImportFrom):
             for alias in node.names:
-                symbols.append(alias.asname or alias.name)
-    return sorted(set(symbols))
+                symbols.add(alias.asname or alias.name)
+    return frozenset(symbols)
+
+
+def newest_upstream_refs(repo_dir: Path, tag_count: int = 3) -> list[str]:
+    """Return the newest release tags plus the default branch, for novelty checks."""
+    tags = run_git(["tag", "--sort=-creatordate"], repo_dir).splitlines()[:tag_count]
+    refs = [tag for tag in tags if tag]
+    for branch in ("origin/main", "origin/stable"):
+        try:
+            run_git(["rev-parse", "--verify", "--quiet", branch], repo_dir)
+            refs.append(branch)
+        except subprocess.CalledProcessError:
+            continue
+    return refs
+
+
+def upstream_contains_text(repo_dir: Path, refs: list[str], needle: str) -> list[str]:
+    """Return the refs whose ``src/`` mentions ``needle`` (fixed string search)."""
+    matches: list[str] = []
+    for ref in refs:
+        process = subprocess.run(
+            ["git", "grep", "-q", "-F", needle, ref, "--", "src"],
+            cwd=str(repo_dir),
+            capture_output=True,
+        )
+        if process.returncode == 0:
+            matches.append(ref)
+    return matches
 
 
 def extract_codebase_context(
     repo_dir: Path,
     foundation: FoundationConfig,
-    python_exe: str,
-    max_regression_tests: int = 60,
+    python_executable: str = sys.executable,
+    logs_dir: Path = DEFAULT_LOGS_DIR,
 ) -> CodebaseContext:
     """Inspect source files, exports, commit history, and regression tests."""
-    sha = _run_git(["rev-parse", "HEAD"], cwd=repo_dir)
-    src_root = repo_dir / "src" / "click"
-    source_files = sorted(
-        p.relative_to(repo_dir).as_posix()
-        for p in src_root.rglob("*.py")
-    ) if src_root.exists() else []
-    exported_symbols = _extract_exported_symbols(src_root / "__init__.py")
-    log_raw = _run_git(["log", "-n", "40", "--pretty=format:%s"], cwd=repo_dir)
-    recent_commits = [line for line in log_raw.splitlines() if line.strip()]
+    sha = run_git(["rev-parse", "HEAD"], cwd=repo_dir)
+    source_root = repo_dir / "src" / "click"
+    source_files = (
+        sorted(path.relative_to(repo_dir).as_posix() for path in source_root.rglob("*.py"))
+        if source_root.exists()
+        else []
+    )
+    exported_symbols = extract_exported_symbols(source_root / "__init__.py")
+    log_output = run_git(["log", "-n", "40", "--pretty=format:%s"], cwd=repo_dir)
+    recent_commits = [line for line in log_output.splitlines() if line.strip()]
 
-    all_node_ids = collect_pytest_node_ids(repo_dir, python_exe)
-    # Sample evenly across test files so regression coverage is broad and fast.
-    if len(all_node_ids) > max_regression_tests:
-        step = max(1, len(all_node_ids) // max_regression_tests)
-        regression_tests = all_node_ids[::step][:max_regression_tests]
-    else:
-        regression_tests = all_node_ids
+    regression = collect_passing_regression_tests(repo_dir, python_executable, logs_dir)
 
     return CodebaseContext(
         repo=foundation.repo,
@@ -167,5 +307,6 @@ def extract_codebase_context(
         source_files=source_files,
         exported_symbols=exported_symbols,
         recent_commits=recent_commits,
-        regression_tests=regression_tests,
+        regression=regression,
+        upstream_refs_checked=newest_upstream_refs(repo_dir),
     )

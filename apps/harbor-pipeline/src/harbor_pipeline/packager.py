@@ -3,16 +3,23 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import toml
-from harbor.lint.models import DEFAULT_RULES, LintFinding, LintRule
+from harbor.cli.lint import _selected_rules as harbor_selected_rules
+from harbor.lint.models import LintConfig, LintFinding
 from harbor.lint.task import lint_task
 from harbor.models.task.config import TaskConfig
 
-from .config import FoundationConfig
+from . import task_grader
+from .config import PYTEST_VERSION, SUPPORTED_NETWORK_MODES, VERIFIER_NETWORK_MODE, FoundationConfig
+from .repo_manager import RegressionCollection
+
+GRADE_PY_SOURCE = Path(task_grader.__file__).read_text(encoding="utf-8")
+FEATURE_TEST_PREFIX = "test_feature_"
 
 
 @dataclass(frozen=True)
@@ -25,113 +32,47 @@ class PackagedTask:
     config_valid: bool
 
 
-GRADE_PY_SOURCE = r'''"""Track 1 fail-to-pass & pass-to-pass pytest grader for Harbor."""
-
-from __future__ import annotations
-
-import argparse
-import json
-import os
-import shutil
-import subprocess
-import sys
-from pathlib import Path
+def slug_to_snake(slug: str, repo_prefix: str = "click-") -> str:
+    """Convert ``click-help-option-sections`` to ``help_option_sections``."""
+    stem = slug[len(repo_prefix):] if slug.startswith(repo_prefix) else slug
+    snake = re.sub(r"[^0-9a-zA-Z]+", "_", stem).strip("_").lower()
+    return snake or "task"
 
 
-def _run_pytest(repo_dir: Path, node_ids: list[str]) -> tuple[int, str]:
-    env = os.environ.copy()
-    src_dir = repo_dir / "src"
-    env["PYTHONPATH"] = str(src_dir) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
-    proc = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "--tb=short", *node_ids],
-        cwd=str(repo_dir),
-        env=env,
-        capture_output=True,
-        text=True,
-    )
-    return proc.returncode, (proc.stdout + "\n" + proc.stderr).strip()
+def normalize_test_filename(slug: str) -> str:
+    """The grader only copies ``tests/test_feature_*.py``, so the name is forced."""
+    return f"{FEATURE_TEST_PREFIX}{slug_to_snake(slug)}.py"
 
 
-def grade(repo_dir: Path, tests_dir: Path, reward_file: Path) -> dict[str, object]:
-    fail_to_pass: list[str] = json.loads(
-        (tests_dir / "fail_to_pass.json").read_text(encoding="utf-8")
-    )
-    pass_to_pass: list[str] = json.loads(
-        (tests_dir / "pass_to_pass.json").read_text(encoding="utf-8")
-    )
-
-    copied_files: list[Path] = []
-    target_tests_dir = repo_dir / "tests"
-    target_tests_dir.mkdir(parents=True, exist_ok=True)
-    for test_file in sorted(tests_dir.glob("test_feature_*.py")):
-        dest = target_tests_dir / test_file.name
-        shutil.copy2(test_file, dest)
-        copied_files.append(dest)
-
-    try:
-        regression_passed = True
-        regression_output = ""
-        if pass_to_pass:
-            rc, regression_output = _run_pytest(repo_dir, pass_to_pass)
-            regression_passed = rc == 0
-
-        passed_features = 0
-        feature_results: dict[str, bool] = {}
-        for node_id in fail_to_pass:
-            rc, _ = _run_pytest(repo_dir, [node_id])
-            ok = rc == 0
-            feature_results[node_id] = ok
-            if ok:
-                passed_features += 1
-
-        total_features = len(fail_to_pass)
-        if not regression_passed or total_features == 0:
-            reward = 0.0
-        elif passed_features == total_features:
-            reward = 1.0
-        else:
-            reward = round(passed_features / total_features, 6)
-
-        reward_file.parent.mkdir(parents=True, exist_ok=True)
-        reward_file.write_text(f"{reward}\n", encoding="utf-8")
-
-        report = {
-            "reward": reward,
-            "regression_passed": regression_passed,
-            "regression_count": len(pass_to_pass),
-            "feature_passed": passed_features,
-            "feature_total": total_features,
-            "feature_results": feature_results,
-            "regression_tail": regression_output[-1000:] if not regression_passed else "",
-        }
-        report_file = reward_file.parent / "grade_report.json"
-        report_file.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-        return report
-    finally:
-        for dest in copied_files:
-            if dest.exists():
-                dest.unlink()
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--repo", type=Path, required=True)
-    parser.add_argument("--tests-dir", type=Path, required=True)
-    parser.add_argument("--reward-file", type=Path, required=True)
-    args = parser.parse_args()
-    report = grade(args.repo, args.tests_dir, args.reward_file)
-    print(json.dumps(report, indent=2))
-
-
-if __name__ == "__main__":
-    main()
-'''
-
-
-def _write_lf(path: Path, content: str) -> None:
+def write_lf(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="\n") as fh:
-        fh.write(content)
+    with path.open("w", encoding="utf-8", newline="\n") as file_handle:
+        file_handle.write(content)
+
+
+def build_dockerfile(foundation: FoundationConfig, base_commit: str) -> str:
+    """Dockerfile that builds the upstream repository at exactly ``base_commit``.
+
+    Only the base commit is fetched (depth 1) and the remote is removed, so the agent
+    cannot read upstream history written after the starting commit.
+    """
+    lines = [
+        f"FROM {foundation.docker_base_image}",
+        "",
+        "RUN apt-get update \\",
+        "    && apt-get install -y --no-install-recommends git \\",
+        "    && rm -rf /var/lib/apt/lists/*",
+        "",
+        "WORKDIR /app",
+        "",
+        "RUN git init -q /app \\",
+        f"    && git -C /app remote add origin {foundation.repo_url} \\",
+        f"    && git -C /app fetch -q --depth 1 origin {base_commit} \\",
+        "    && git -C /app checkout -q --detach FETCH_HEAD \\",
+        "    && git -C /app remote remove origin \\",
+        f'    && pip install --no-cache-dir -e /app "pytest=={PYTEST_VERSION}"',
+    ]
+    return "\n".join(lines) + "\n"
 
 
 def build_task_toml(
@@ -144,9 +85,43 @@ def build_task_toml(
     foundation: FoundationConfig,
     base_commit: str,
     generator_mode: str,
+    regression: RegressionCollection | None = None,
+    upstream_refs_checked: list[str] | None = None,
     tags: list[str] | None = None,
+    verifier_network_mode: str = VERIFIER_NETWORK_MODE,
 ) -> str:
     """Build and validate a Harbor 0.25.x task.toml string."""
+    if verifier_network_mode not in SUPPORTED_NETWORK_MODES:
+        raise ValueError(f"Unsupported verifier network mode {verifier_network_mode!r}")
+    metadata: dict[str, Any] = {
+        "repo": foundation.repo,
+        "repo_url": foundation.repo_url,
+        "base_commit": base_commit,
+        "release_tag": foundation.default_tag,
+        "license": foundation.license,
+        "language": foundation.language,
+        "test_runner": foundation.test_runner,
+        "pytest_version": PYTEST_VERSION,
+        "category": category,
+        "difficulty": difficulty,
+        "generator_mode": generator_mode,
+        "tags": tags or [foundation.slug, category],
+        # The verifier must share the agent's container to see its edits under /app,
+        # so Harbor's shared-verifier advisory is intentionally ignored.
+        "harbor": {"lint": {"ignore": ["shared-verifier"]}},
+    }
+    if upstream_refs_checked:
+        metadata["upstream_refs_checked"] = upstream_refs_checked
+    if regression is not None:
+        metadata["regression"] = {
+            "selection": "all tests passing at base_commit (no sampling)",
+            "count": len(regression.node_ids),
+            "collected_on": regression.platform_name,
+            "python_version": regression.python_version,
+            "pytest_version": regression.pytest_version,
+            "skipped_on_collection_host": regression.skipped_count,
+            "excluded": regression.excluded,
+        }
     payload: dict[str, Any] = {
         "schema_version": "1.4",
         "task": {
@@ -156,36 +131,26 @@ def build_task_toml(
             "keywords": ["track-1", foundation.slug, category],
             "authors": [{"name": "JobMesh Pipeline", "email": "dev@jobmesh.in"}],
         },
-        "metadata": {
-            "repo": foundation.repo,
-            "repo_url": foundation.repo_url,
-            "base_commit": base_commit,
-            "release_tag": foundation.default_tag,
-            "license": foundation.license,
-            "language": foundation.language,
-            "test_runner": foundation.test_runner,
-            "category": category,
-            "difficulty": difficulty,
-            "generator_mode": generator_mode,
-            "tags": tags or [foundation.slug, category],
-        },
+        "metadata": metadata,
         "verifier": {
-            "timeout_sec": 600.0,
+            "timeout_sec": 900.0,
             "environment_mode": "shared",
+            # The grader only runs pytest locally; it never needs the network.
+            "network_mode": verifier_network_mode,
         },
         "agent": {
-            "timeout_sec": 600.0,
+            "timeout_sec": 1800.0,
         },
         "environment": {
+            # Agents may need to reach their model API, so the baseline stays public.
             "network_mode": "public",
-            "build_timeout_sec": 600.0,
+            "build_timeout_sec": 900.0,
             "os": "linux",
         },
     }
-    toml_str = toml.dumps(payload)
-    # Validate through Harbor's own Pydantic TaskConfig model.
-    TaskConfig.model_validate_toml(toml_str)
-    return toml_str
+    toml_text = toml.dumps(payload)
+    TaskConfig.model_validate_toml(toml_text)
+    return toml_text
 
 
 def package_harbor_task(
@@ -200,11 +165,13 @@ def package_harbor_task(
     base_commit: str,
     instruction_md: str,
     solution_patch: str,
-    test_filename: str,
     test_code: str,
     fail_to_pass: list[str],
     pass_to_pass: list[str],
     generator_mode: str,
+    regression: RegressionCollection | None = None,
+    upstream_refs_checked: list[str] | None = None,
+    verifier_network_mode: str = VERIFIER_NETWORK_MODE,
 ) -> PackagedTask:
     """Materialize a complete Harbor 0.25.x task package and lint it."""
     if len(base_commit) != 40:
@@ -214,13 +181,22 @@ def package_harbor_task(
     if not fail_to_pass:
         raise ValueError("fail_to_pass must contain at least one test node ID")
 
-    task_dir = output_dir / slug
-    env_dir = task_dir / "environment"
-    sol_dir = task_dir / "solution"
-    tests_dir = task_dir / "tests"
+    test_filename = normalize_test_filename(slug)
+    expected_prefix = f"tests/{test_filename}::"
+    wrong_ids = [node_id for node_id in fail_to_pass if not node_id.startswith(expected_prefix)]
+    if wrong_ids:
+        raise ValueError(f"fail_to_pass ids must live in tests/{test_filename}: {wrong_ids[:3]}")
 
-    _write_lf(task_dir / "instruction.md", instruction_md.rstrip() + "\n")
-    _write_lf(
+    task_dir = output_dir / slug
+    environment_dir = task_dir / "environment"
+    solution_dir = task_dir / "solution"
+    tests_dir = task_dir / "tests"
+    for stale_test in tests_dir.glob(f"{FEATURE_TEST_PREFIX}*.py") if tests_dir.exists() else []:
+        if stale_test.name != test_filename:
+            stale_test.unlink()
+
+    write_lf(task_dir / "instruction.md", instruction_md.rstrip() + "\n")
+    write_lf(
         task_dir / "task.toml",
         build_task_toml(
             slug=slug,
@@ -231,33 +207,24 @@ def package_harbor_task(
             foundation=foundation,
             base_commit=base_commit,
             generator_mode=generator_mode,
+            regression=regression,
+            upstream_refs_checked=upstream_refs_checked,
+            verifier_network_mode=verifier_network_mode,
         ),
     )
+    write_lf(environment_dir / "Dockerfile", build_dockerfile(foundation, base_commit))
 
-    dockerfile = (
-        f"FROM {foundation.docker_base_image}\n\n"
-        "RUN apt-get update \\\n"
-        "    && apt-get install -y --no-install-recommends git \\\n"
-        "    && rm -rf /var/lib/apt/lists/*\n\n"
-        "WORKDIR /app\n\n"
-        f"RUN git clone {foundation.repo_url} /app \\\n"
-        f"    && git checkout {base_commit} \\\n"
-        '    && pip install --no-cache-dir -e . "pytest==8.4.1"\n'
-    )
-    _write_lf(env_dir / "Dockerfile", dockerfile)
-
-    patch_text = solution_patch.rstrip("\n") + "\n"
-    _write_lf(sol_dir / "solution.patch", patch_text)
-    _write_lf(
-        sol_dir / "solve.sh",
+    write_lf(solution_dir / "solution.patch", solution_patch.rstrip("\n") + "\n")
+    write_lf(
+        solution_dir / "solve.sh",
         "#!/bin/bash\nset -euo pipefail\n\ncd /app\ngit apply /solution/solution.patch\n",
     )
 
-    _write_lf(tests_dir / test_filename, test_code.rstrip() + "\n")
-    _write_lf(tests_dir / "fail_to_pass.json", json.dumps(fail_to_pass, indent=2) + "\n")
-    _write_lf(tests_dir / "pass_to_pass.json", json.dumps(pass_to_pass, indent=2) + "\n")
-    _write_lf(tests_dir / "grade.py", GRADE_PY_SOURCE)
-    _write_lf(
+    write_lf(tests_dir / test_filename, test_code.rstrip() + "\n")
+    write_lf(tests_dir / "fail_to_pass.json", json.dumps(fail_to_pass, indent=2) + "\n")
+    write_lf(tests_dir / "pass_to_pass.json", json.dumps(pass_to_pass, indent=2) + "\n")
+    write_lf(tests_dir / "grade.py", GRADE_PY_SOURCE)
+    write_lf(
         tests_dir / "test.sh",
         (
             "#!/bin/bash\n"
@@ -271,15 +238,20 @@ def package_harbor_task(
         ),
     )
 
-    findings: list[LintFinding] = lint_task(
-        task_dir,
-        selected_rules=DEFAULT_RULES - {LintRule.SHARED_VERIFIER},
-    )
-    lint_errors = [f"[{f.rule.value}] {f.message}" for f in findings]
-
+    lint_errors = lint_task_directory(task_dir)
     return PackagedTask(
         slug=slug,
         task_dir=task_dir,
         lint_errors=lint_errors,
-        config_valid=len(lint_errors) == 0,
+        config_valid=not lint_errors,
     )
+
+
+def lint_task_directory(task_dir: Path) -> list[str]:
+    """Run Harbor's static task linter with exactly the rules ``harbor lint`` selects.
+
+    Rule selection honours ``[metadata.harbor.lint]`` in task.toml, as the CLI does.
+    """
+    selected_rules = harbor_selected_rules(task_dir.resolve(), LintConfig())
+    findings: list[LintFinding] = lint_task(task_dir, selected_rules=selected_rules)
+    return [f"[{finding.rule.value}] {finding.message}" for finding in findings]
