@@ -1,13 +1,12 @@
 schema_version = "1.4"
 
 [task]
-name = "jobmesh/click-help-option-sections"
+name = "task-factory/click-help-option-sections"
 version = "1.0.0"
 description = "Render options with a help_section into their own titled help sections after Options, in declaration order."
 keywords = [ "track-1", "click", "formatting",]
 [[task.authors]]
-name = "JobMesh Pipeline"
-email = "dev@jobmesh.in"
+name = "Task Factory Pipeline"
 
 [metadata]
 repo = "pallets/click"

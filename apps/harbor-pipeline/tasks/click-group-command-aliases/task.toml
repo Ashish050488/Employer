@@ -1,13 +1,12 @@
 schema_version = "1.4"
 
 [task]
-name = "jobmesh/click-group-command-aliases"
+name = "task-factory/click-group-command-aliases"
 version = "1.0.0"
 description = "Allow registering subcommand aliases on click.Group with canonical resolution and conflict checking."
 keywords = [ "track-1", "click", "routing",]
 [[task.authors]]
-name = "JobMesh Pipeline"
-email = "dev@jobmesh.in"
+name = "Task Factory Pipeline"
 
 [metadata]
 repo = "pallets/click"

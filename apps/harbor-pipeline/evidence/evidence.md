@@ -2,7 +2,7 @@
 
 Generated from `evidence/runs.jsonl` (append-only, one line per trial).
 
-- **Run ID**: `validate-20261205T184352Z-c2a744`
+- **Run ID**: `validate-20261205T185840Z-eab66f`
 - **Foundation Repo**: `pallets/click`
 - **Base Commit**: `cf19179e8e2fd54c601378cec9e0d21bb12b6fb1`
 - **Execution Mode**: `local-worktree`
@@ -13,16 +13,16 @@ Generated from `evidence/runs.jsonl` (append-only, one line per trial).
 - **All Harbor Lint Passed**: `True`
 - **All `nop` Runs = 0.0**: `True`
 - **All `oracle` Runs = 1.0**: `True`
-- **Total Trial Time (s)**: `503.75`
+- **Total Trial Time (s)**: `344.25`
 
 | Task | Category | Generator | Lint | `nop` rewards | `oracle` rewards | Regression tests | Feature tests (oracle) | Mean trial s |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `click-duration-param-type` | `types` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 18.5 |
-| `click-envvar-file-values` | `environment` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 21.9 |
-| `click-group-command-aliases` | `routing` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 3/3 | 27.1 |
-| `click-help-option-sections` | `formatting` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 22.5 |
-| `click-mutually-exclusive-options` | `parsing` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 17.8 |
-| `click-prompt-max-attempts` | `termui` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 18.1 |
+| `click-duration-param-type` | `types` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 13.4 |
+| `click-envvar-file-values` | `environment` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 13.8 |
+| `click-group-command-aliases` | `routing` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 3/3 | 14.4 |
+| `click-help-option-sections` | `formatting` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 14.8 |
+| `click-mutually-exclusive-options` | `parsing` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 15.0 |
+| `click-prompt-max-attempts` | `termui` | `blueprint` | PASS | 0.0, 0.0 | 1.0, 1.0 | 2356 | 5/5 | 14.7 |
 
 ## Failed trials
 
@@ -40,3 +40,4 @@ repairs that followed. Generation-time rejections are in `evidence/generation.js
 | `validate-20261205T182926Z-5f2d4a` | `local-worktree` | 24 | 0 | - |
 | `validate-20261205T183702Z-aae4b2` | `local-worktree` | 24 | 0 | - |
 | `validate-20261205T184352Z-c2a744` | `local-worktree` | 24 | 0 | - |
+| `validate-20261205T185840Z-eab66f` | `local-worktree` | 24 | 0 | - |

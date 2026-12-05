@@ -1,6 +1,6 @@
 {
-  "run_id": "validate-20261205T184352Z-c2a744",
-  "generated_at": "2026-12-05T18:43:52+00:00",
+  "run_id": "validate-20261205T185840Z-eab66f",
+  "generated_at": "2026-12-05T18:58:40+00:00",
   "foundation_repo": "pallets/click",
   "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
   "execution_mode": "local-worktree",
@@ -19,7 +19,7 @@
   "all_lint_passed": true,
   "all_nop_zero": true,
   "all_oracle_one": true,
-  "total_trial_seconds": 503.75,
+  "total_trial_seconds": 344.25,
   "failed_trials": [],
   "tasks": [
     {
@@ -42,9 +42,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 18.406,
+          "duration_seconds": 13.25,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-duration-param-type-nop-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-duration-param-type-nop-1.log"
         },
         {
           "agent": "nop",
@@ -56,9 +56,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 18.95,
+          "duration_seconds": 13.515,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-duration-param-type-nop-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-duration-param-type-nop-2.log"
         }
       ],
       "oracle_runs": [
@@ -72,9 +72,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 18.064,
+          "duration_seconds": 13.178,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-duration-param-type-oracle-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-duration-param-type-oracle-1.log"
         },
         {
           "agent": "oracle",
@@ -86,9 +86,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 18.564,
+          "duration_seconds": 13.616,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-duration-param-type-oracle-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-duration-param-type-oracle-2.log"
         }
       ],
       "repeatable_nop_zero": true,
@@ -114,9 +114,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 21.62,
+          "duration_seconds": 13.961,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-envvar-file-values-nop-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-envvar-file-values-nop-1.log"
         },
         {
           "agent": "nop",
@@ -128,9 +128,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 22.371,
+          "duration_seconds": 13.922,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-envvar-file-values-nop-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-envvar-file-values-nop-2.log"
         }
       ],
       "oracle_runs": [
@@ -144,9 +144,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 21.566,
+          "duration_seconds": 13.615,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-envvar-file-values-oracle-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-envvar-file-values-oracle-1.log"
         },
         {
           "agent": "oracle",
@@ -158,9 +158,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 21.914,
+          "duration_seconds": 13.793,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-envvar-file-values-oracle-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-envvar-file-values-oracle-2.log"
         }
       ],
       "repeatable_nop_zero": true,
@@ -186,9 +186,9 @@
           "feature_total": 3,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 27.24,
+          "duration_seconds": 14.448,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-group-command-aliases-nop-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-group-command-aliases-nop-1.log"
         },
         {
           "agent": "nop",
@@ -200,9 +200,9 @@
           "feature_total": 3,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 27.413,
+          "duration_seconds": 14.548,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-group-command-aliases-nop-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-group-command-aliases-nop-2.log"
         }
       ],
       "oracle_runs": [
@@ -216,9 +216,9 @@
           "feature_total": 3,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 26.611,
+          "duration_seconds": 13.994,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-group-command-aliases-oracle-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-group-command-aliases-oracle-1.log"
         },
         {
           "agent": "oracle",
@@ -230,9 +230,9 @@
           "feature_total": 3,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 27.241,
+          "duration_seconds": 14.422,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-group-command-aliases-oracle-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-group-command-aliases-oracle-2.log"
         }
       ],
       "repeatable_nop_zero": true,
@@ -258,9 +258,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 22.718,
+          "duration_seconds": 14.921,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-help-option-sections-nop-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-help-option-sections-nop-1.log"
         },
         {
           "agent": "nop",
@@ -272,9 +272,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 22.655,
+          "duration_seconds": 14.986,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-help-option-sections-nop-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-help-option-sections-nop-2.log"
         }
       ],
       "oracle_runs": [
@@ -288,9 +288,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 22.261,
+          "duration_seconds": 14.597,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-help-option-sections-oracle-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-help-option-sections-oracle-1.log"
         },
         {
           "agent": "oracle",
@@ -302,9 +302,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 22.298,
+          "duration_seconds": 14.759,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-help-option-sections-oracle-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-help-option-sections-oracle-2.log"
         }
       ],
       "repeatable_nop_zero": true,
@@ -330,9 +330,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 17.989,
+          "duration_seconds": 15.157,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-mutually-exclusive-options-nop-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-mutually-exclusive-options-nop-1.log"
         },
         {
           "agent": "nop",
@@ -344,9 +344,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 18.2,
+          "duration_seconds": 15.006,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-mutually-exclusive-options-nop-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-mutually-exclusive-options-nop-2.log"
         }
       ],
       "oracle_runs": [
@@ -360,9 +360,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 17.564,
+          "duration_seconds": 14.809,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-mutually-exclusive-options-oracle-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-mutually-exclusive-options-oracle-1.log"
         },
         {
           "agent": "oracle",
@@ -374,9 +374,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 17.55,
+          "duration_seconds": 14.883,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-mutually-exclusive-options-oracle-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-mutually-exclusive-options-oracle-2.log"
         }
       ],
       "repeatable_nop_zero": true,
@@ -402,9 +402,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 18.752,
+          "duration_seconds": 14.834,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-prompt-max-attempts-nop-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-prompt-max-attempts-nop-1.log"
         },
         {
           "agent": "nop",
@@ -416,9 +416,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 17.934,
+          "duration_seconds": 14.669,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-prompt-max-attempts-nop-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-prompt-max-attempts-nop-2.log"
         }
       ],
       "oracle_runs": [
@@ -432,9 +432,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 18.28,
+          "duration_seconds": 14.79,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-prompt-max-attempts-oracle-1.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-prompt-max-attempts-oracle-1.log"
         },
         {
           "agent": "oracle",
@@ -446,9 +446,9 @@
           "feature_total": 5,
           "passed_expectation": true,
           "mode": "local-worktree",
-          "duration_seconds": 17.591,
+          "duration_seconds": 14.579,
           "error": null,
-          "log_path": "logs/validate/validate-20261205T184352Z-c2a744/click-prompt-max-attempts-oracle-2.log"
+          "log_path": "logs/validate/validate-20261205T185840Z-eab66f/click-prompt-max-attempts-oracle-2.log"
         }
       ],
       "repeatable_nop_zero": true,
@@ -500,6 +500,14 @@
     {
       "run_id": "validate-20261205T184352Z-c2a744",
       "started_at": "2026-12-05T18:43:52+00:00",
+      "execution_mode": "local-worktree",
+      "trials": 24,
+      "unexpected": 0,
+      "unexpected_by_slug": {}
+    },
+    {
+      "run_id": "validate-20261205T185840Z-eab66f",
+      "started_at": "2026-12-05T18:58:40+00:00",
       "execution_mode": "local-worktree",
       "trials": 24,
       "unexpected": 0,

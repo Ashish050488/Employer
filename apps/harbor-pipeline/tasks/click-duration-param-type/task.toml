@@ -1,13 +1,12 @@
 schema_version = "1.4"
 
 [task]
-name = "jobmesh/click-duration-param-type"
+name = "task-factory/click-duration-param-type"
 version = "1.0.0"
 description = "Parse human-readable duration strings (ms, s, m, h, d, w) into timedelta with bounds and shell completion."
 keywords = [ "track-1", "click", "types",]
 [[task.authors]]
-name = "JobMesh Pipeline"
-email = "dev@jobmesh.in"
+name = "Task Factory Pipeline"
 
 [metadata]
 repo = "pallets/click"

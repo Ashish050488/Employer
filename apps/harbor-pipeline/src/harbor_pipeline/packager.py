@@ -20,6 +20,9 @@ from .repo_manager import RegressionCollection
 
 GRADE_PY_SOURCE = Path(task_grader.__file__).read_text(encoding="utf-8")
 FEATURE_TEST_PREFIX = "test_feature_"
+# Harbor package names use the `org/name` form.
+TASK_PACKAGE_ORGANIZATION = "task-factory"
+TASK_PACKAGE_AUTHOR = "Task Factory Pipeline"
 
 
 @dataclass(frozen=True)
@@ -125,11 +128,11 @@ def build_task_toml(
     payload: dict[str, Any] = {
         "schema_version": "1.4",
         "task": {
-            "name": f"jobmesh/{slug}",
+            "name": f"{TASK_PACKAGE_ORGANIZATION}/{slug}",
             "version": "1.0.0",
             "description": description or title,
             "keywords": ["track-1", foundation.slug, category],
-            "authors": [{"name": "JobMesh Pipeline", "email": "dev@jobmesh.in"}],
+            "authors": [{"name": TASK_PACKAGE_AUTHOR}],
         },
         "metadata": metadata,
         "verifier": {

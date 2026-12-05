@@ -1,13 +1,12 @@
 schema_version = "1.4"
 
 [task]
-name = "jobmesh/click-mutually-exclusive-options"
+name = "task-factory/click-mutually-exclusive-options"
 version = "1.0.0"
 description = "Support Option(..., mutually_exclusive=[...]) validation across CLI flags, envvars, and prompts."
 keywords = [ "track-1", "click", "parsing",]
 [[task.authors]]
-name = "JobMesh Pipeline"
-email = "dev@jobmesh.in"
+name = "Task Factory Pipeline"
 
 [metadata]
 repo = "pallets/click"

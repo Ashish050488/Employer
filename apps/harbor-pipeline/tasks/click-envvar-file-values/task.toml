@@ -1,13 +1,12 @@
 schema_version = "1.4"
 
 [task]
-name = "jobmesh/click-envvar-file-values"
+name = "task-factory/click-envvar-file-values"
 version = "1.0.0"
 description = "Opt-in Option(envvar_file=True) reading secrets from files whose path is given by <NAME>_FILE environment variables."
 keywords = [ "track-1", "click", "environment",]
 [[task.authors]]
-name = "JobMesh Pipeline"
-email = "dev@jobmesh.in"
+name = "Task Factory Pipeline"
 
 [metadata]
 repo = "pallets/click"

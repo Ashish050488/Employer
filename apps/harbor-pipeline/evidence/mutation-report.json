@@ -1,6 +1,6 @@
 {
-  "run_id": "mutate-20261205T183922Z-326803",
-  "generated_at": "2026-12-05T18:42:07+00:00",
+  "run_id": "mutate-20261205T190007Z-bdac3d",
+  "generated_at": "2026-12-05T19:01:35+00:00",
   "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
   "max_mutants_per_task": 40,
   "full_grade": false,
@@ -56,7 +56,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 28.176
+          "duration_seconds": 12.073
         },
         {
           "mutant_id": "flip-boolean:src/click/types.py:601:800a7384",
@@ -70,7 +70,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 11.335
+          "duration_seconds": 9.414
         }
       ]
     },
@@ -122,7 +122,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 28.65
+          "duration_seconds": 12.335
         }
       ]
     },
@@ -244,7 +244,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 18.87
+          "duration_seconds": 11.922
         },
         {
           "mutant_id": "flip-boolean:src/click/core.py:1428:54d0adc2",
@@ -258,7 +258,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 10.412
+          "duration_seconds": 9.477
         },
         {
           "mutant_id": "flip-boolean:src/click/core.py:1424:da42e5eb",
@@ -272,7 +272,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 10.631
+          "duration_seconds": 8.503
         },
         {
           "mutant_id": "flip-boolean:src/click/core.py:1435:12ec0bee",
@@ -286,7 +286,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 9.596
+          "duration_seconds": 8.544
         }
       ]
     },
@@ -338,7 +338,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 14.307
+          "duration_seconds": 10.423
         },
         {
           "mutant_id": "revert-hunk:src/click/termui.py:2",
@@ -352,7 +352,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 11.948
+          "duration_seconds": 9.727
         }
       ]
     }

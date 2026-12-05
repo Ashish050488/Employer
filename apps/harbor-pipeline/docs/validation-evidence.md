@@ -120,18 +120,17 @@ From `evidence/evidence.md` (generated 2026-12-04T15:18Z, `harbor-docker`, 2 rep
 
 That first run used 3 tasks and a 60-test regression sample. It is superseded by the run below.
 
-**Current run** (`validate-20261205T184352Z-c2a744`, local-worktree mode, 2 trials per agent,
-4 parallel jobs, 503.75 s total trial time). Every task uses the **full 2,356-test**
-regression list:
+**Current run** (local-worktree mode, 2 trials per agent, 4 parallel jobs; the run ID and
+timings are in `evidence/evidence.md`). Every task uses the **full 2,356-test** regression list:
 
-| Task | Category | Generator | Lint | nop rewards | oracle rewards | Feature tests (oracle) | Mean trial s |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `click-duration-param-type` | types | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 18.5 |
-| `click-envvar-file-values` | environment | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 21.9 |
-| `click-group-command-aliases` | routing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 3/3 | 27.1 |
-| `click-help-option-sections` | formatting | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 22.5 |
-| `click-mutually-exclusive-options` | parsing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 17.8 |
-| `click-prompt-max-attempts` | termui | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 18.1 |
+| Task | Category | Generator | Lint | nop rewards | oracle rewards | Feature tests (oracle) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `click-duration-param-type` | types | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
+| `click-envvar-file-values` | environment | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
+| `click-group-command-aliases` | routing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 3/3 |
+| `click-help-option-sections` | formatting | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
+| `click-mutually-exclusive-options` | parsing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
+| `click-prompt-max-attempts` | termui | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
 
 Source: `evidence/evidence.md`, rebuilt from `evidence/runs.jsonl`. **Docker-mode validation of
 all six tasks still has to be rerun**: the Docker daemon was not available for this run (see
@@ -153,7 +152,7 @@ kill rate (killed / total). A **surviving** mutant is a behaviour change the tes
 Either the instruction allows that behaviour (then the mutant is equivalent, so document it), or a
 test is missing an assertion (then strengthen the blueprint or test and regenerate).
 
-**Results** (`mutate-20261205T183922Z-326803`): overall kill rate **0.946 (158/167)**.
+**Results** (latest `mutate` run, see `evidence/mutation-report.md`): overall kill rate **0.946 (158/167)**.
 
 | Task | Mutants | Killed | Survived | Kill rate |
 | --- | --- | --- | --- | --- |

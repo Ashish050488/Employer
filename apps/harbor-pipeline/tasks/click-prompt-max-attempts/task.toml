@@ -1,13 +1,12 @@
 schema_version = "1.4"
 
 [task]
-name = "jobmesh/click-prompt-max-attempts"
+name = "task-factory/click-prompt-max-attempts"
 version = "1.0.0"
 description = "Add max_attempts to click.prompt and click.confirm (and prompt_max_attempts to Option) that aborts after repeated invalid input."
 keywords = [ "track-1", "click", "termui",]
 [[task.authors]]
-name = "JobMesh Pipeline"
-email = "dev@jobmesh.in"
+name = "Task Factory Pipeline"
 
 [metadata]
 repo = "pallets/click"
