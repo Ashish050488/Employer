@@ -17,7 +17,6 @@ import { formatDuration } from '../shared/factory-format';
 import VirtualizedLog from './VirtualizedLog';
 import { useRunEvents } from './useRunEvents';
 import { useRunSnapshot } from './useRunSnapshot';
-import { useFactoryToken } from './useFactoryToken';
 
 const STREAM_LABEL = { connecting: 'Connecting…', open: 'Live', reconnecting: 'Reconnecting…', closed: 'Stream ended' } as const;
 
@@ -34,7 +33,6 @@ function useElapsedMilliseconds(startedAt: string | null | undefined, isRunning:
 
 export default function RunConsole({ runId }: { runId: string }) {
   const { showToast } = useToast();
-  const [token] = useFactoryToken();
   const { run, setRun, state, reload } = useRunSnapshot(runId);
   const events = useRunEvents(runId, state === 'ready');
   const [isConfirmingCancel, setIsConfirmingCancel] = useState(false);
@@ -51,12 +49,12 @@ export default function RunConsole({ runId }: { runId: string }) {
   const handleCancel = async () => {
     setIsCancelling(true);
     try {
-      setRun(await cancelFactoryRun(runId, token || null));
+      setRun(await cancelFactoryRun(runId));
       showToast('info', 'Run cancelled');
       setIsConfirmingCancel(false);
     } catch (error) {
       showToast('error', error instanceof FactoryApiError && (error.status === 401 || error.status === 403)
-        ? 'Cancel needs a valid API token (set it on the New run form).'
+        ? 'Cancel was not authorized. Check FACTORY_API_TOKEN on the dashboard server.'
         : error instanceof Error ? error.message : 'Could not cancel the run.');
     } finally {
       setIsCancelling(false);

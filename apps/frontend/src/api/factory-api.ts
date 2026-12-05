@@ -3,6 +3,9 @@
 // server (plain fetch). Every call unwraps the { data, meta, error } envelope
 // and throws FactoryApiError on failure, carrying the HTTP status and, for a
 // 429, the Retry-After seconds, so callers can explain exactly what happened.
+// Reads go straight to the service. Writes (start / cancel) go to this app's
+// own /api/factory route handlers, which add the bearer token on the server;
+// no token is ever held or shipped in the browser.
 
 import type {
   FactoryCreateRunRequest, FactoryEnvelope, FactoryEvidenceSummary, FactoryFileKind, FactoryHealth,
@@ -10,7 +13,8 @@ import type {
 } from '@/types/factory';
 
 const DEFAULT_FACTORY_API_URL = 'http://localhost:8000';
-export const FACTORY_TOKEN_STORAGE_KEY = 'factory-api-token';
+/** Same-origin route handlers that proxy write calls (see src/app/api/factory/). */
+const FACTORY_WRITE_BASE_PATH = '/api/factory';
 
 export function getFactoryApiBaseUrl(): string {
   return (process.env.NEXT_PUBLIC_FACTORY_API_URL || DEFAULT_FACTORY_API_URL).replace(/\/$/, '');
@@ -34,7 +38,6 @@ export class FactoryApiError extends Error {
 interface RequestOptions {
   method?: 'GET' | 'POST';
   body?: unknown;
-  token?: string | null;
   signal?: AbortSignal;
   timeoutMilliseconds?: number;
 }
@@ -52,7 +55,6 @@ async function send(url: string, options: RequestOptions, accept: string): Promi
   const signal = options.signal && timeoutSignal ? AbortSignal.any([options.signal, timeoutSignal]) : options.signal ?? timeoutSignal;
   const headers: Record<string, string> = { Accept: accept };
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (options.token) headers.Authorization = `Bearer ${options.token}`;
   try {
     return await fetch(url, {
       method: options.method ?? 'GET',
@@ -75,13 +77,19 @@ async function toApiError(response: Response): Promise<FactoryApiError> {
     if (envelope?.error?.message) message = envelope.error.message;
     code = envelope?.error?.code;
   } catch { /* non-JSON error body */ }
+  // The write proxy answers 502 SERVICE_UNREACHABLE when it cannot reach the service.
+  if (code === 'SERVICE_UNREACHABLE') return new FactoryApiError(message, 0, 'OFFLINE');
   const retryAfterHeader = Number(response.headers.get('Retry-After'));
   const retryAfterSeconds = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0 ? retryAfterHeader : undefined;
   return new FactoryApiError(message, response.status, code, retryAfterSeconds);
 }
 
 async function requestEnvelope<TData>(path: string, options: RequestOptions = {}, query?: Record<string, string | number | null | undefined>): Promise<{ data: TData; meta: FactoryMeta }> {
-  const response = await send(buildUrl(path, query), options, 'application/json');
+  return requestEnvelopeAt<TData>(buildUrl(path, query), options);
+}
+
+async function requestEnvelopeAt<TData>(url: string, options: RequestOptions): Promise<{ data: TData; meta: FactoryMeta }> {
+  const response = await send(url, options, 'application/json');
   if (!response.ok) throw await toApiError(response);
   const envelope = (await response.json()) as FactoryEnvelope<TData>;
   if (envelope.error) throw new FactoryApiError(envelope.error.message, response.status, envelope.error.code);
@@ -124,16 +132,16 @@ export async function fetchFactoryRuns(
   return { items: data ?? [], nextCursor: meta.nextCursor ?? null, total: meta.total ?? null };
 }
 
-export async function createFactoryRun(request: FactoryCreateRunRequest, token: string | null, options: RequestOptions = {}): Promise<FactoryRun> {
-  return (await requestEnvelope<FactoryRun>('/runs', { ...options, method: 'POST', body: request, token })).data;
+export async function createFactoryRun(request: FactoryCreateRunRequest, options: RequestOptions = {}): Promise<FactoryRun> {
+  return (await requestEnvelopeAt<FactoryRun>(`${FACTORY_WRITE_BASE_PATH}/runs`, { ...options, method: 'POST', body: request })).data;
 }
 
 export async function fetchFactoryRun(runId: string, options: RequestOptions = {}): Promise<FactoryRun> {
   return (await requestEnvelope<FactoryRun>(`/runs/${encodeURIComponent(runId)}`, options)).data;
 }
 
-export async function cancelFactoryRun(runId: string, token: string | null, options: RequestOptions = {}): Promise<FactoryRun> {
-  return (await requestEnvelope<FactoryRun>(`/runs/${encodeURIComponent(runId)}/cancel`, { ...options, method: 'POST', token })).data;
+export async function cancelFactoryRun(runId: string, options: RequestOptions = {}): Promise<FactoryRun> {
+  return (await requestEnvelopeAt<FactoryRun>(`${FACTORY_WRITE_BASE_PATH}/runs/${encodeURIComponent(runId)}/cancel`, { ...options, method: 'POST' })).data;
 }
 
 /** SSE stream URL. `lastEventId` resumes after a manual reconnect. */

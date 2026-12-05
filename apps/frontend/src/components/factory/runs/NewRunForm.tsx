@@ -2,7 +2,8 @@
 // FILE: src/components/factory/runs/NewRunForm.tsx
 // Start a run. Fields appear only for the kinds that take them. Errors are
 // specific: 409 (that run is already going — link to it), 429 (queue full,
-// with a live Retry-After countdown), 401/403 (token), offline (service down).
+// with a live Retry-After countdown), 401/403 (server token), offline (service down).
+// The bearer token is added by the /api/factory route handler on the server.
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -18,7 +19,6 @@ import {
   toCreateRunRequest, validateRunForm,
 } from './run-form-rules';
 import type { RunFormErrors, RunFormValues } from './run-form-rules';
-import { useFactoryToken } from './useFactoryToken';
 import { useRetryCountdown } from './useRetryCountdown';
 
 interface SubmitProblem { tone: 'warning' | 'danger'; message: string; showRunsLink?: boolean }
@@ -28,7 +28,7 @@ function describeError(error: unknown): SubmitProblem {
   if (error.isOffline) return { tone: 'danger', message: 'The Task Factory service is offline. Start it, then try again.' };
   if (error.status === 409) return { tone: 'warning', message: `A matching run is already in progress. ${error.message}`, showRunsLink: true };
   if (error.status === 429) return { tone: 'warning', message: 'The run queue is full.' };
-  if (error.status === 401 || error.status === 403) return { tone: 'danger', message: 'The API token was rejected. Check it and try again.' };
+  if (error.status === 401 || error.status === 403) return { tone: 'danger', message: 'The service rejected the request. Check FACTORY_API_TOKEN on the dashboard server.' };
   if (error.status === 422 || error.status === 400) return { tone: 'danger', message: error.message };
   return { tone: 'danger', message: error.message };
 }
@@ -36,7 +36,6 @@ function describeError(error: unknown): SubmitProblem {
 export default function NewRunForm() {
   const router = useRouter();
   const { showToast } = useToast();
-  const [token, setToken] = useFactoryToken();
   const [values, setValues] = useState<RunFormValues>({ kind: 'generate', count: '3', mode: 'blueprint', repeat: '2' });
   const [errors, setErrors] = useState<RunFormErrors>({});
   const [problem, setProblem] = useState<SubmitProblem | null>(null);
@@ -56,7 +55,7 @@ export default function NewRunForm() {
     setIsSubmitting(true);
     setProblem(null);
     try {
-      const run = await createFactoryRun(toCreateRunRequest(values), token || null);
+      const run = await createFactoryRun(toCreateRunRequest(values));
       showToast('success', `Run ${run.runId.slice(0, 8)} queued`);
       router.push(`/factory/runs/${encodeURIComponent(run.runId)}`);
     } catch (error) {
@@ -107,12 +106,6 @@ export default function NewRunForm() {
             <span id="run-repeat-hint" className={errors.repeat ? 'fx-error-text' : 'fx-hint'}>{errors.repeat ?? `${REPEAT_MINIMUM}–${REPEAT_MAXIMUM} repeats of nop and oracle`}</span>
           </div>
         )}
-
-        <div className="fx-field">
-          <label className="fx-label" htmlFor="run-token">API token</label>
-          <input id="run-token" className="fx-input" type="password" autoComplete="off" value={token} onChange={(event) => setToken(event.target.value)} placeholder="Bearer token for the Factory service" />
-          <span className="fx-hint">Kept for this browser tab only.</span>
-        </div>
 
         {problem && (
           <div className="fx-banner" data-tone={problem.tone} role="alert">
