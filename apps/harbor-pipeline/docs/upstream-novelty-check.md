@@ -54,7 +54,26 @@ the automated guard cannot see.
   (closed **unmerged** 2020-09-27). Docs-only PRs (#1331 merged; #3231, #3398 closed) changed only
   the example.
 
-Implication: all three features are realistic (users have asked for them repeatedly) and absent
+### `click-runner-terminal-size`: **not upstream** ✅
+
+- Checked on 2026-12-06 with `git grep -F` in the local clone against `8.5.1`, `8.5.0`, `8.4.2`,
+  `origin/stable` and `origin/main` (`08b803c`): no `self.terminal_size` or `terminal_size: tuple` in
+  `src/`. These are the task's novelty markers, and the automated guard logs the same check in
+  `evidence/generation.jsonl`.
+- The closest upstream change is 8.6.0's `CliRunner.invoke(context_settings=...)` (PR #3896). It
+  only reaches the `Context` of one call. The task asks for a runner-level `(columns, lines)` that
+  also replaces `shutil.get_terminal_size()`, sets `COLUMNS`/`LINES`, and is restored afterwards
+  ([#1997](https://github.com/pallets/click/issues/1997)).
+
+### `click-invoke-parameter-source`: **not upstream** ✅
+
+- Same check: no `ParameterSource.INVOKE` or `INVOKE = enum` in `src/` on any of those refs.
+  `ParameterSource` on `main` still has the five 8.3.3 members.
+- Related: [#2753](https://github.com/pallets/click/issues/2753). The task is framed as new
+  behaviour (a new enum member plus source tracking for programmatic invocation), not as a fix to
+  existing behaviour.
+
+Implication: all of these features are realistic (users have asked for them repeatedly) and absent
 from upstream, so a model cannot have memorised a reference implementation from click's history.
 Because two were declined, an agent cannot simply copy an upstream design either. It has to follow
 `instruction.md`.
@@ -78,6 +97,7 @@ public, so instructions should specify behaviour more precisely than they did.
 | **Context** | [#2753](https://github.com/pallets/click/issues/2753): `get_parameter_source` with `ctx.invoke` / `ctx.forward` | `Context.invoke` records `ParameterSource.DEFAULT` for filled defaults and a source for explicit kwargs, so `get_parameter_source` works on invoked commands. Alternative: [#2783](https://github.com/pallets/click/issues/2783) (attach dynamic parameters to a context) |
 
 The best fits for the "feature, not bug fix" rule are #3652/#2778, #3022, #1997 and #2753.
+#1997 and #2753 are now tasks (`click-runner-terminal-size`, `click-invoke-parameter-source`).
 #3914 and #2847 read as defects upstream and need careful framing.
 
 ## Not verified

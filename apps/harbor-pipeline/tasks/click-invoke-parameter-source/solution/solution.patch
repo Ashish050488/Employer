@@ -1,0 +1,113 @@
+diff --git a/src/click/core.py b/src/click/core.py
+index e4b6b57..97ba33d 100644
+--- a/src/click/core.py
++++ b/src/click/core.py
+@@ -202,6 +202,9 @@ class ParameterSource(enum.IntEnum):
+     """Used a prompt to confirm a default or provide a value."""
+     COMMANDLINE = enum.auto()
+     """The value was provided by the command line args."""
++    INVOKE = enum.auto()
++    """The value was passed by code through :meth:`Context.invoke` or
++    :meth:`Context.forward`."""
+     ENVIRONMENT = enum.auto()
+     """The value was provided with an environment variable."""
+     DEFAULT_MAP = enum.auto()
+@@ -879,33 +882,53 @@ class Context:
+             A new context is created, and missing arguments use default values.
+         """
+         if isinstance(callback, Command):
+-            other_cmd = callback
++            return self._invoke_command(callback, args, kwargs, {})
+ 
+-            if other_cmd.callback is None:
+-                raise TypeError(
+-                    "The given command does not have a callback that can be invoked."
+-                )
+-            else:
+-                callback = t.cast("t.Callable[..., V]", other_cmd.callback)
+-
+-            ctx = self._make_sub_context(other_cmd)
+-
+-            for param in other_cmd.params:
+-                if param.name not in kwargs and param.expose_value:
+-                    default_value = param.get_default(ctx)
+-                    # We explicitly hide the :attr:`UNSET` value to the user, as we
+-                    # choose to make it an implementation detail. And because ``invoke``
+-                    # has been designed as part of Click public API, we return ``None``
+-                    # instead.
+-                    if default_value is UNSET:
+-                        default_value = None
+-                    kwargs[param.name] = param.type_cast_value(ctx, default_value)
+-
+-            # Track all kwargs as params, so that forward() will pass
+-            # them on in subsequent calls.
+-            ctx.params.update(kwargs)
+-        else:
+-            ctx = self
++        with augment_usage_errors(self), self:
++            return callback(*args, **kwargs)
++
++    def _invoke_command(
++        self,
++        other_cmd: Command,
++        args: tuple[t.Any, ...],
++        kwargs: dict[str, t.Any],
++        inherited_sources: cabc.Mapping[str, ParameterSource],
++    ) -> t.Any:
++        """Invoke ``other_cmd`` in a new sub-context and record where each of
++        its parameter values came from.
++        """
++        if other_cmd.callback is None:
++            raise TypeError(
++                "The given command does not have a callback that can be invoked."
++            )
++
++        callback = other_cmd.callback
++        ctx = self._make_sub_context(other_cmd)
++
++        for name in kwargs:
++            ctx.set_parameter_source(
++                name, inherited_sources.get(name, ParameterSource.INVOKE)
++            )
++
++        for param in other_cmd.params:
++            if param.name not in kwargs and param.expose_value:
++                if ctx._default_map_has(param.name):
++                    ctx.set_parameter_source(param.name, ParameterSource.DEFAULT_MAP)
++                else:
++                    ctx.set_parameter_source(param.name, ParameterSource.DEFAULT)
++
++                default_value = param.get_default(ctx)
++                # We explicitly hide the :attr:`UNSET` value to the user, as we
++                # choose to make it an implementation detail. And because ``invoke``
++                # has been designed as part of Click public API, we return ``None``
++                # instead.
++                if default_value is UNSET:
++                    default_value = None
++                kwargs[param.name] = param.type_cast_value(ctx, default_value)
++
++        # Track all kwargs as params, so that forward() will pass
++        # them on in subsequent calls.
++        ctx.params.update(kwargs)
+ 
+         with augment_usage_errors(self), ctx:
+             return callback(*args, **kwargs)
+@@ -923,11 +946,17 @@ class Context:
+         if not isinstance(cmd, Command):
+             raise TypeError("Callback is not a command.")
+ 
++        inherited_sources: dict[str, ParameterSource] = {}
++
+         for param in self.params:
+             if param not in kwargs:
+                 kwargs[param] = self.params[param]
++                source = self.get_parameter_source(param)
++
++                if source is not None:
++                    inherited_sources[param] = source
+ 
+-        return self.invoke(cmd, *args, **kwargs)
++        return self._invoke_command(cmd, args, kwargs, inherited_sources)
+ 
+     def set_parameter_source(self, name: str, source: ParameterSource) -> None:
+         """Set the source of a parameter. This indicates the location

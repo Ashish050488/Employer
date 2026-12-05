@@ -1,0 +1,7 @@
+[
+  "tests/test_feature_runner_terminal_size.py::test_invoke_override_and_explicit_env_precedence",
+  "tests/test_feature_runner_terminal_size.py::test_terminal_size_is_restored_and_default_is_untouched",
+  "tests/test_feature_runner_terminal_size.py::test_terminal_size_lays_out_help_for_columns",
+  "tests/test_feature_runner_terminal_size.py::test_terminal_size_patches_shutil_and_environment",
+  "tests/test_feature_runner_terminal_size.py::test_terminal_size_validation"
+]

@@ -1,0 +1,8 @@
+[
+  "tests/test_feature_invoke_parameter_source.py::test_callback_invoke_and_calling_context_are_unchanged",
+  "tests/test_feature_invoke_parameter_source.py::test_forward_explicit_kwargs_and_nested_invoke",
+  "tests/test_feature_invoke_parameter_source.py::test_forward_keeps_sources_of_copied_values",
+  "tests/test_feature_invoke_parameter_source.py::test_forward_without_recorded_source_and_extra_keywords",
+  "tests/test_feature_invoke_parameter_source.py::test_invoke_records_invoke_default_and_default_map_sources",
+  "tests/test_feature_invoke_parameter_source.py::test_parameter_source_enum_has_invoke_member"
+]

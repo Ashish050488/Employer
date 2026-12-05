@@ -1474,6 +1474,632 @@ def test_envvar_file_is_opt_in(runner, tmp_path):
 '''
 
 
+# ---------------------------------------------------------------------------
+# Blueprint 7: Emulated terminal size for CliRunner (testing)
+# ---------------------------------------------------------------------------
+
+def _apply_runner_terminal_size_solution(repo_dir: Path) -> None:
+    testing_py = repo_dir / "src" / "click" / "testing.py"
+
+    _replace_once(
+        testing_py,
+        "class EchoingStdin:\n",
+        '''def _check_terminal_size(terminal_size: t.Any) -> tuple[int, int] | None:
+    """Validate a ``(columns, lines)`` pair and return it as a tuple."""
+    if terminal_size is None:
+        return None
+
+    message = (
+        "'terminal_size' must be None or a (columns, lines) pair of positive integers."
+    )
+
+    try:
+        columns, lines = terminal_size
+    except (TypeError, ValueError):
+        raise ValueError(message) from None
+
+    for size in (columns, lines):
+        if isinstance(size, bool) or not isinstance(size, int) or size < 1:
+            raise ValueError(message)
+
+    return columns, lines
+
+
+class EchoingStdin:
+''',
+    )
+    _replace_once(
+        testing_py,
+        '        capture: CaptureMode = "sys",\n    ) -> None:\n',
+        '        capture: CaptureMode = "sys",\n'
+        "        terminal_size: tuple[int, int] | None = None,\n"
+        "    ) -> None:\n",
+    )
+    _replace_once(
+        testing_py,
+        "        self.capture = capture\n",
+        "        self.capture = capture\n"
+        "        self.terminal_size = _check_terminal_size(terminal_size)\n",
+    )
+    _replace_once(
+        testing_py,
+        "        color: bool = False,\n    ) -> cabc.Generator[tuple[io.BytesIO, io.BytesIO, io.BytesIO]]:\n",
+        "        color: bool = False,\n"
+        "        terminal_size: tuple[int, int] | None = None,\n"
+        "    ) -> cabc.Generator[tuple[io.BytesIO, io.BytesIO, io.BytesIO]]:\n",
+    )
+    _replace_once(
+        testing_py,
+        "        bytes_input = make_input_stream(input, self.charset)\n        echo_input = None\n",
+        "        import shutil\n\n"
+        "        size = _check_terminal_size(terminal_size)\n"
+        "        if size is None:\n"
+        "            size = self.terminal_size\n\n"
+        "        bytes_input = make_input_stream(input, self.charset)\n        echo_input = None\n",
+    )
+    _replace_once(
+        testing_py,
+        "        formatting.FORCED_WIDTH = 80\n\n        env = self.make_env(env)\n",
+        "        formatting.FORCED_WIDTH = 80 if size is None else size[0]\n\n"
+        "        env = self.make_env(env)\n\n"
+        "        old_get_terminal_size = shutil.get_terminal_size\n\n"
+        "        if size is not None:\n"
+        '            env = {"COLUMNS": str(size[0]), "LINES": str(size[1]), **env}\n'
+        "            fixed_size = os.terminal_size(size)\n\n"
+        "            def get_fixed_terminal_size(\n"
+        "                fallback: tuple[int, int] = (80, 24),\n"
+        "            ) -> os.terminal_size:\n"
+        "                return fixed_size\n\n"
+        "            shutil.get_terminal_size = get_fixed_terminal_size\n",
+    )
+    _replace_once(
+        testing_py,
+        "            formatting.FORCED_WIDTH = old_forced_width\n",
+        "            formatting.FORCED_WIDTH = old_forced_width\n"
+        "            shutil.get_terminal_size = old_get_terminal_size\n",
+    )
+    _replace_once(
+        testing_py,
+        "        color: bool = False,\n        **extra: t.Any,\n    ) -> Result:\n",
+        "        color: bool = False,\n"
+        "        terminal_size: tuple[int, int] | None = None,\n"
+        "        **extra: t.Any,\n    ) -> Result:\n",
+    )
+    _replace_once(
+        testing_py,
+        "        exc_info = None\n        if catch_exceptions is None:\n",
+        "        _check_terminal_size(terminal_size)\n"
+        "        exc_info = None\n        if catch_exceptions is None:\n",
+    )
+    _replace_once(
+        testing_py,
+        "        with self.isolation(input=input, env=env, color=color) as outstreams:\n",
+        "        with self.isolation(\n"
+        "            input=input, env=env, color=color, terminal_size=terminal_size\n"
+        "        ) as outstreams:\n",
+    )
+
+
+RUNNER_TERMINAL_SIZE_INSTRUCTION = """# Emulate a Fixed Terminal Size in `click.testing.CliRunner`
+
+Output that depends on the terminal size is hard to test with `CliRunner`: help pages
+are always laid out for 80 columns, and code that asks `shutil.get_terminal_size()`
+sees whatever terminal happens to run the test suite. Passing `terminal_width` to each
+`invoke()` call only reaches the help formatter. Add a runner-level setting that makes
+an invocation behave as if it ran in a terminal of a chosen size.
+
+## Requirements
+
+1. **`CliRunner(..., terminal_size=None)`**
+   - Add a keyword parameter `terminal_size: tuple[int, int] | None = None` to
+     `CliRunner.__init__`, meaning `(columns, lines)`. Store it as
+     `self.terminal_size`, always as a `tuple` (a list such as `[80, 24]` becomes
+     `(80, 24)`), or `None`.
+   - A value other than `None` must be a pair of exactly two `int` values, each `>= 1`.
+     Booleans, floats, strings and pairs of the wrong length are rejected. An invalid
+     value raises `ValueError` from the constructor.
+2. **Per-call override**
+   - `CliRunner.invoke(...)` and `CliRunner.isolation(...)` accept the same keyword
+     `terminal_size` (default `None`). When it is not `None` it replaces the runner's
+     value for that call only; when it is `None` the runner's value is used.
+   - `invoke()` validates it the same way and raises `ValueError` directly (the error
+     is not captured into the `Result`). The keyword is never forwarded to
+     `Command.main()`.
+3. **Effect while the isolation is active** (only when an effective size
+   `(columns, lines)` is set)
+   - `shutil.get_terminal_size()` returns `os.terminal_size((columns, lines))`, with or
+     without a `fallback` argument. The function is looked up as an attribute of the
+     `shutil` module, so code that calls `shutil.get_terminal_size()` sees the size.
+   - The environment variables `COLUMNS` and `LINES` are set to `str(columns)` and
+     `str(lines)`. A value for `COLUMNS` or `LINES` given explicitly through the
+     runner's `env` or the call's `env` wins over these defaults.
+   - Help pages are laid out for `columns` instead of the runner's usual fixed 80
+     columns: the output is identical to invoking the same command with the context
+     setting `terminal_width=columns` on a runner without `terminal_size`. A
+     `terminal_width` given to the context explicitly still takes precedence.
+4. **Restoration and defaults**
+   - When the isolation ends, normally or because the command raised, the original
+     `shutil.get_terminal_size`, the previous values (or absence) of `COLUMNS` and
+     `LINES`, and the help formatter width are all restored.
+   - With no effective size, behaviour is unchanged: help is laid out for 80 columns,
+     `shutil.get_terminal_size` is not replaced, and `COLUMNS`/`LINES` are not set.
+"""
+
+RUNNER_TERMINAL_SIZE_TESTS = '''import os
+import shutil
+
+import pytest
+
+import click
+from click import formatting
+from click.testing import CliRunner
+
+LONG_HELP = (
+    "Synchronise every configured remote mirror with the upstream source and report "
+    "what changed along the way, including skipped and failed mirrors."
+)
+
+
+def _build_help_cli():
+    @click.command()
+    @click.option("--mirror", help=LONG_HELP)
+    @click.option("--verbose", is_flag=True, help="Print every file that was copied.")
+    def cli(mirror, verbose):
+        """Keep remote copies of repositories in sync with their upstream source tree."""
+
+    return cli
+
+
+def _build_probe_cli():
+    @click.command()
+    def probe():
+        size = shutil.get_terminal_size()
+        with_fallback = shutil.get_terminal_size((10, 5))
+        click.echo(f"{type(size).__name__} {size.columns}x{size.lines}")
+        click.echo(f"{with_fallback.columns}x{with_fallback.lines}")
+        click.echo(f"{os.environ.get('COLUMNS')} {os.environ.get('LINES')}")
+
+    return probe
+
+
+def test_terminal_size_lays_out_help_for_columns():
+    cli = _build_help_cli()
+
+    narrow = CliRunner(terminal_size=(50, 20)).invoke(cli, ["--help"])
+    assert narrow.exit_code == 0, narrow.output
+    assert narrow.output == CliRunner().invoke(cli, ["--help"], terminal_width=50).output
+    assert max(len(line) for line in narrow.output.splitlines()) <= 50
+
+    wide = CliRunner(terminal_size=(200, 20)).invoke(cli, ["--help"])
+    assert wide.output == CliRunner().invoke(cli, ["--help"], terminal_width=200).output
+    assert any(len(line) > 80 for line in wide.output.splitlines())
+
+    default = CliRunner().invoke(cli, ["--help"])
+    assert default.output == CliRunner().invoke(cli, ["--help"], terminal_width=80).output
+    assert default.output not in (narrow.output, wide.output)
+
+    explicit = CliRunner(terminal_size=(200, 20)).invoke(cli, ["--help"], terminal_width=50)
+    assert explicit.output == narrow.output
+
+
+def test_terminal_size_patches_shutil_and_environment(monkeypatch):
+    monkeypatch.delenv("COLUMNS", raising=False)
+    monkeypatch.delenv("LINES", raising=False)
+
+    result = CliRunner(terminal_size=(132, 43)).invoke(_build_probe_cli())
+    assert result.exit_code == 0, result.output
+    assert result.output.splitlines() == ["terminal_size 132x43", "132x43", "132 43"]
+
+
+def test_invoke_override_and_explicit_env_precedence(monkeypatch):
+    monkeypatch.delenv("COLUMNS", raising=False)
+    monkeypatch.delenv("LINES", raising=False)
+    probe = _build_probe_cli()
+    runner = CliRunner(terminal_size=(100, 30))
+
+    per_call = runner.invoke(probe, terminal_size=(60, 10))
+    assert per_call.exit_code == 0, per_call.output
+    assert per_call.output.splitlines()[0] == "terminal_size 60x10"
+    assert per_call.output.splitlines()[2] == "60 10"
+
+    assert runner.invoke(probe).output.splitlines()[0] == "terminal_size 100x30"
+
+    call_env = runner.invoke(probe, env={"COLUMNS": "77"})
+    assert call_env.output.splitlines() == ["terminal_size 100x30", "100x30", "77 30"]
+
+    runner_env = CliRunner(env={"LINES": "99"}, terminal_size=(100, 30)).invoke(probe)
+    assert runner_env.output.splitlines()[2] == "100 99"
+
+    unsized = CliRunner().invoke(probe, terminal_size=(70, 7))
+    assert unsized.output.splitlines()[0] == "terminal_size 70x7"
+
+
+def test_terminal_size_is_restored_and_default_is_untouched(monkeypatch):
+    monkeypatch.delenv("COLUMNS", raising=False)
+    monkeypatch.setenv("LINES", "11")
+    original = shutil.get_terminal_size
+    forced_width = formatting.FORCED_WIDTH
+
+    @click.command()
+    def failing():
+        raise RuntimeError("boom")
+
+    runner = CliRunner(terminal_size=(40, 12))
+    result = runner.invoke(failing)
+    assert isinstance(result.exception, RuntimeError)
+    assert shutil.get_terminal_size is original
+    assert "COLUMNS" not in os.environ
+    assert os.environ["LINES"] == "11"
+    assert formatting.FORCED_WIDTH == forced_width
+
+    with runner.isolation():
+        assert shutil.get_terminal_size().columns == 40
+        assert os.environ["LINES"] == "12"
+    with runner.isolation(terminal_size=(33, 9)):
+        assert tuple(shutil.get_terminal_size()) == (33, 9)
+    assert shutil.get_terminal_size is original
+    assert os.environ["LINES"] == "11"
+
+    plain = CliRunner()
+    assert plain.terminal_size is None
+    with plain.isolation():
+        assert shutil.get_terminal_size is original
+        assert "COLUMNS" not in os.environ
+        assert os.environ["LINES"] == "11"
+
+
+def test_terminal_size_validation():
+    assert CliRunner(terminal_size=[80, 24]).terminal_size == (80, 24)
+    assert isinstance(CliRunner(terminal_size=[80, 24]).terminal_size, tuple)
+    assert CliRunner(terminal_size=(1, 1)).terminal_size == (1, 1)
+
+    for bad_value in [(0, 24), (80, 0), (80, -1), (80,), (80, 24, 1), (True, 24),
+                      (80, False), (80.0, 24), ("80", "24"), "80x24", 80]:
+        with pytest.raises(ValueError):
+            CliRunner(terminal_size=bad_value)
+
+    @click.command()
+    def cli():
+        click.echo("ran")
+
+    runner = CliRunner()
+    for bad_value in [(0, 0), (80,), "wide"]:
+        with pytest.raises(ValueError):
+            runner.invoke(cli, terminal_size=bad_value)
+'''
+
+
+# ---------------------------------------------------------------------------
+# Blueprint 8: Parameter sources for Context.invoke / Context.forward (context)
+# ---------------------------------------------------------------------------
+
+def _apply_invoke_parameter_source_solution(repo_dir: Path) -> None:
+    core_py = repo_dir / "src" / "click" / "core.py"
+
+    _replace_once(
+        core_py,
+        '    COMMANDLINE = enum.auto()\n    """The value was provided by the command line args."""\n',
+        '    COMMANDLINE = enum.auto()\n    """The value was provided by the command line args."""\n'
+        "    INVOKE = enum.auto()\n"
+        '    """The value was passed by code through :meth:`Context.invoke` or\n'
+        '    :meth:`Context.forward`."""\n',
+    )
+
+    invoke_body_old = '''        if isinstance(callback, Command):
+            other_cmd = callback
+
+            if other_cmd.callback is None:
+                raise TypeError(
+                    "The given command does not have a callback that can be invoked."
+                )
+            else:
+                callback = t.cast("t.Callable[..., V]", other_cmd.callback)
+
+            ctx = self._make_sub_context(other_cmd)
+
+            for param in other_cmd.params:
+                if param.name not in kwargs and param.expose_value:
+                    default_value = param.get_default(ctx)
+                    # We explicitly hide the :attr:`UNSET` value to the user, as we
+                    # choose to make it an implementation detail. And because ``invoke``
+                    # has been designed as part of Click public API, we return ``None``
+                    # instead.
+                    if default_value is UNSET:
+                        default_value = None
+                    kwargs[param.name] = param.type_cast_value(ctx, default_value)
+
+            # Track all kwargs as params, so that forward() will pass
+            # them on in subsequent calls.
+            ctx.params.update(kwargs)
+        else:
+            ctx = self
+
+        with augment_usage_errors(self), ctx:
+            return callback(*args, **kwargs)
+'''
+    invoke_body_new = '''        if isinstance(callback, Command):
+            return self._invoke_command(callback, args, kwargs, {})
+
+        with augment_usage_errors(self), self:
+            return callback(*args, **kwargs)
+
+    def _invoke_command(
+        self,
+        other_cmd: Command,
+        args: tuple[t.Any, ...],
+        kwargs: dict[str, t.Any],
+        inherited_sources: cabc.Mapping[str, ParameterSource],
+    ) -> t.Any:
+        """Invoke ``other_cmd`` in a new sub-context and record where each of
+        its parameter values came from.
+        """
+        if other_cmd.callback is None:
+            raise TypeError(
+                "The given command does not have a callback that can be invoked."
+            )
+
+        callback = other_cmd.callback
+        ctx = self._make_sub_context(other_cmd)
+
+        for name in kwargs:
+            ctx.set_parameter_source(
+                name, inherited_sources.get(name, ParameterSource.INVOKE)
+            )
+
+        for param in other_cmd.params:
+            if param.name not in kwargs and param.expose_value:
+                if ctx._default_map_has(param.name):
+                    ctx.set_parameter_source(param.name, ParameterSource.DEFAULT_MAP)
+                else:
+                    ctx.set_parameter_source(param.name, ParameterSource.DEFAULT)
+
+                default_value = param.get_default(ctx)
+                # We explicitly hide the :attr:`UNSET` value to the user, as we
+                # choose to make it an implementation detail. And because ``invoke``
+                # has been designed as part of Click public API, we return ``None``
+                # instead.
+                if default_value is UNSET:
+                    default_value = None
+                kwargs[param.name] = param.type_cast_value(ctx, default_value)
+
+        # Track all kwargs as params, so that forward() will pass
+        # them on in subsequent calls.
+        ctx.params.update(kwargs)
+
+        with augment_usage_errors(self), ctx:
+            return callback(*args, **kwargs)
+'''
+    _replace_once(core_py, invoke_body_old, invoke_body_new)
+
+    forward_old = '''        for param in self.params:
+            if param not in kwargs:
+                kwargs[param] = self.params[param]
+
+        return self.invoke(cmd, *args, **kwargs)
+'''
+    forward_new = '''        inherited_sources: dict[str, ParameterSource] = {}
+
+        for param in self.params:
+            if param not in kwargs:
+                kwargs[param] = self.params[param]
+                source = self.get_parameter_source(param)
+
+                if source is not None:
+                    inherited_sources[param] = source
+
+        return self._invoke_command(cmd, args, kwargs, inherited_sources)
+'''
+    _replace_once(core_py, forward_old, forward_new)
+
+
+INVOKE_PARAMETER_SOURCE_INSTRUCTION = """# Record Parameter Sources for Commands Run with `Context.invoke` and `Context.forward`
+
+Commands often branch on *where* a value came from, for example
+`ctx.get_parameter_source("force")` to tell an explicit `--force` from its default.
+When the same command is reused programmatically through `ctx.invoke(other_command, ...)`
+or `ctx.forward(other_command)`, the new context records no sources at all, so
+`get_parameter_source()` returns `None` for every parameter. Extend Click so that
+programmatic invocation records a meaningful source for every value.
+
+## Requirements
+
+1. **New `ParameterSource` member**
+   - Add `ParameterSource.INVOKE`, meaning "the value was passed by code through
+     `Context.invoke` or `Context.forward`". It is available as
+     `click.ParameterSource.INVOKE` and `click.core.ParameterSource.INVOKE`.
+   - Members keep the "most explicit first" ordering, with `INVOKE` placed directly
+     after `COMMANDLINE`: iterating the enum yields `PROMPT`, `COMMANDLINE`, `INVOKE`,
+     `ENVIRONMENT`, `DEFAULT_MAP`, `DEFAULT`. Comparisons follow this order (for
+     example `ParameterSource.INVOKE < ParameterSource.DEFAULT_MAP`).
+2. **`ctx.invoke(command, *args, **kwargs)` with a `click.Command`**
+   - In the new sub-context created for `command`, `get_parameter_source(name)` reports:
+     - `INVOKE` for every name passed as a keyword argument (whether or not it is a
+       parameter of `command`);
+     - for each parameter of `command` (with `expose_value=True`) that was not passed and
+       is therefore filled in from its default: `DEFAULT_MAP` if the sub-context's
+       `default_map` provides the value, otherwise `DEFAULT`.
+   - The returned value and the values passed to the callback are unchanged.
+3. **`ctx.forward(command, *args, **kwargs)`**
+   - Values that `forward` copies from the current context's `params` keep the source
+     the current context records for that name (for example `COMMANDLINE`,
+     `ENVIRONMENT`, `DEFAULT`, or `INVOKE` if the current context was itself invoked).
+     If the current context records no source for a copied name, `INVOKE` is used.
+   - Keyword arguments passed to `forward` explicitly override copied values and are
+     reported as `INVOKE`.
+   - Parameters of `command` that are neither copied nor passed follow the default rules
+     of requirement 2.
+4. **Unchanged behaviour**
+   - `ctx.invoke(callback_function, ...)` with a plain callable (not a `Command`) does
+     not record any parameter sources.
+   - The calling context's own parameter sources are never modified by `invoke` or
+     `forward`.
+   - Invoking or forwarding to a `Command` whose `callback` is `None` still raises
+     `TypeError`.
+   - Normal command-line parsing keeps reporting `PROMPT`, `COMMANDLINE`,
+     `ENVIRONMENT`, `DEFAULT_MAP` and `DEFAULT` exactly as before.
+"""
+
+INVOKE_PARAMETER_SOURCE_TESTS = '''import pytest
+
+import click
+from click.core import ParameterSource
+
+
+def _source_names(ctx):
+    return {name: ctx.get_parameter_source(name).name for name in sorted(ctx.params)}
+
+
+def _build_target():
+    @click.command()
+    @click.option("--jobs", type=int, default=1)
+    @click.option("--target", default="all")
+    @click.option("--verbose", is_flag=True)
+    @click.pass_context
+    def build(ctx, jobs, target, verbose):
+        click.echo(f"jobs={jobs} target={target} verbose={verbose}")
+        return _source_names(ctx)
+
+    return build
+
+
+def test_parameter_source_enum_has_invoke_member():
+    assert [member.name for member in ParameterSource] == [
+        "PROMPT", "COMMANDLINE", "INVOKE", "ENVIRONMENT", "DEFAULT_MAP", "DEFAULT"
+    ]
+    assert click.ParameterSource.INVOKE is ParameterSource.INVOKE
+    assert ParameterSource.COMMANDLINE < ParameterSource.INVOKE < ParameterSource.ENVIRONMENT
+    assert ParameterSource.INVOKE < ParameterSource.DEFAULT_MAP
+
+
+def test_invoke_records_invoke_default_and_default_map_sources(runner):
+    build = _build_target()
+
+    @click.command()
+    @click.pass_context
+    def cli(ctx):
+        return ctx.invoke(build, jobs=8)
+
+    result = runner.invoke(cli, [], standalone_mode=False)
+    assert result.exception is None, result.output
+    assert "jobs=8 target=all verbose=False" in result.output
+    assert result.return_value == {"jobs": "INVOKE", "target": "DEFAULT", "verbose": "DEFAULT"}
+
+    mapped = runner.invoke(
+        cli, [], standalone_mode=False, default_map={"build": {"target": "docs"}}
+    )
+    assert mapped.exception is None, mapped.output
+    assert "jobs=8 target=docs verbose=False" in mapped.output
+    assert mapped.return_value == {"jobs": "INVOKE", "target": "DEFAULT_MAP", "verbose": "DEFAULT"}
+
+
+def test_forward_keeps_sources_of_copied_values(runner):
+    build = _build_target()
+
+    @click.command()
+    @click.option("--jobs", type=int, default=1, envvar="RELEASE_JOBS")
+    @click.option("--target", default="all")
+    @click.pass_context
+    def release(ctx, jobs, target):
+        return ctx.forward(build)
+
+    result = runner.invoke(
+        release, ["--target", "docs"], standalone_mode=False, env={"RELEASE_JOBS": "3"}
+    )
+    assert result.exception is None, result.output
+    assert "jobs=3 target=docs verbose=False" in result.output
+    assert result.return_value == {
+        "jobs": "ENVIRONMENT", "target": "COMMANDLINE", "verbose": "DEFAULT"
+    }
+
+    defaults = runner.invoke(release, [], standalone_mode=False)
+    assert defaults.return_value == {"jobs": "DEFAULT", "target": "DEFAULT", "verbose": "DEFAULT"}
+
+
+def test_forward_explicit_kwargs_and_nested_invoke(runner):
+    build = _build_target()
+
+    @click.command()
+    @click.option("--jobs", type=int, default=1)
+    @click.option("--target", default="all")
+    @click.pass_context
+    def release(ctx, jobs, target):
+        return ctx.forward(build, target="site", verbose=True)
+
+    @click.command()
+    @click.pass_context
+    def cli(ctx):
+        return ctx.invoke(release, jobs=5)
+
+    direct = runner.invoke(release, ["--target", "docs"], standalone_mode=False)
+    assert direct.return_value == {"jobs": "DEFAULT", "target": "INVOKE", "verbose": "INVOKE"}
+    assert "target=site verbose=True" in direct.output
+
+    nested = runner.invoke(cli, [], standalone_mode=False)
+    assert nested.exception is None, nested.output
+    assert "jobs=5 target=site verbose=True" in nested.output
+    assert nested.return_value == {"jobs": "INVOKE", "target": "INVOKE", "verbose": "INVOKE"}
+
+
+def test_forward_without_recorded_source_and_extra_keywords():
+    @click.command()
+    @click.option("--jobs", type=int, default=1)
+    @click.pass_context
+    def build(ctx, jobs, **extra):
+        return _source_names(ctx)
+
+    @click.command()
+    def parent():
+        pass
+
+    ctx = click.Context(parent)
+    ctx.params.update(jobs=2, label="nightly")
+    ctx.set_parameter_source("jobs", ParameterSource.ENVIRONMENT)
+    with ctx:
+        assert ctx.forward(build) == {"jobs": "ENVIRONMENT", "label": "INVOKE"}
+        assert ctx.invoke(build, note="x") == {"jobs": "DEFAULT", "note": "INVOKE"}
+    assert ctx.get_parameter_source("label") is None
+    assert ctx.get_parameter_source("note") is None
+
+
+def test_callback_invoke_and_calling_context_are_unchanged(runner):
+    build = _build_target()
+
+    def helper(value):
+        return value * 2
+
+    @click.command()
+    @click.option("--jobs", type=int, default=1)
+    @click.pass_context
+    def cli(ctx, jobs):
+        doubled = ctx.invoke(helper, value=jobs)
+        ctx.invoke(build, jobs=9, target="x")
+        return {
+            "doubled": doubled,
+            "value": ctx.get_parameter_source("value"),
+            "jobs": ctx.get_parameter_source("jobs"),
+            "target": ctx.get_parameter_source("target"),
+        }
+
+    result = runner.invoke(cli, ["--jobs", "4"], standalone_mode=False)
+    assert result.exception is None, result.output
+    assert result.return_value == {
+        "doubled": 8,
+        "value": None,
+        "jobs": ParameterSource.COMMANDLINE,
+        "target": None,
+    }
+
+    no_callback = click.Command("empty", callback=None)
+    ctx = click.Context(cli)
+    ctx.params["jobs"] = 1
+    with ctx:
+        with pytest.raises(TypeError):
+            ctx.invoke(no_callback)
+        with pytest.raises(TypeError):
+            ctx.forward(no_callback)
+'''
+
+
 BLUEPRINTS: list[TaskBlueprint] = [
     TaskBlueprint(
         slug="click-duration-param-type",
@@ -1546,5 +2172,29 @@ BLUEPRINTS: list[TaskBlueprint] = [
         instruction_md=ENVVAR_FILE_INSTRUCTION,
         test_code=ENVVAR_FILE_TESTS,
         apply_solution=_apply_envvar_file_solution,
+    ),
+    TaskBlueprint(
+        slug="click-runner-terminal-size",
+        title="Emulate a Fixed Terminal Size in CliRunner",
+        category="testing",
+        difficulty="medium",
+        description="CliRunner(terminal_size=(columns, lines)) that patches shutil.get_terminal_size, COLUMNS/LINES and help width per runner or per invoke, then restores them.",
+        proposed_symbols=[],
+        novelty_markers=("self.terminal_size", "terminal_size: tuple"),
+        instruction_md=RUNNER_TERMINAL_SIZE_INSTRUCTION,
+        test_code=RUNNER_TERMINAL_SIZE_TESTS,
+        apply_solution=_apply_runner_terminal_size_solution,
+    ),
+    TaskBlueprint(
+        slug="click-invoke-parameter-source",
+        title="Record Parameter Sources for Context.invoke and Context.forward",
+        category="context",
+        difficulty="medium",
+        description="Add ParameterSource.INVOKE and record INVOKE, DEFAULT_MAP, DEFAULT or the forwarded source for every value in contexts created by ctx.invoke and ctx.forward.",
+        proposed_symbols=[],
+        novelty_markers=("ParameterSource.INVOKE", "INVOKE = enum"),
+        instruction_md=INVOKE_PARAMETER_SOURCE_INSTRUCTION,
+        test_code=INVOKE_PARAMETER_SOURCE_TESTS,
+        apply_solution=_apply_invoke_parameter_source_solution,
     ),
 ]
