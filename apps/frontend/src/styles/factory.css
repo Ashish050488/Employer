@@ -83,7 +83,9 @@ body { --fx-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menl
 .fx-topbar { display: none; }
 
 @media (max-width: 900px) {
-  .fx-shell { grid-template-columns: 1fr; }
+  /* Topbar + main. The sidebar and scrim are fixed, so they take no row; without
+     explicit rows a short page stretches the topbar row to fill the viewport. */
+  .fx-shell { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .fx-sidebar { position: fixed; inset: 0 auto 0 0; width: 264px; z-index: 60; translate: -100% 0; transition: translate var(--m-sheet) var(--ease-drawer); box-shadow: var(--shadow-lg); }
   .fx-shell[data-menu-open] .fx-sidebar { translate: 0 0; }
   .fx-scrim { position: fixed; inset: 0; z-index: 55; background: var(--overlay); animation: ui-fade-in var(--m-ui) var(--ease-out) both; }

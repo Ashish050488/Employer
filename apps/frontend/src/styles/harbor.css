@@ -51,6 +51,9 @@
 }
 .harbor-chip:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, 0.05); }
 .harbor-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--reward-pass); position: relative; }
+/* Not every check is green yet: amber, and no ping. */
+.harbor-live-dot[data-pending] { background: #FBBF24; }
+.harbor-live-dot[data-pending]::after { display: none; }
 .harbor-live-dot::after {
   content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--reward-pass);
   animation: harbor-ping 2s var(--ease-out) infinite;

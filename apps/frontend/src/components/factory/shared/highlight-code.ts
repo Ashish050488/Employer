@@ -21,7 +21,9 @@ const DOCKER_INSTRUCTIONS = new Set([
   'FROM', 'RUN', 'CMD', 'COPY', 'ADD', 'WORKDIR', 'ENV', 'ARG', 'ENTRYPOINT', 'EXPOSE', 'USER', 'LABEL', 'VOLUME', 'SHELL',
 ]);
 
-const TOKEN_PATTERN = /(#.*$)|("""|'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(@[\w.]+)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w]*)|(\s+|.)/g;
+// Triple-quoted strings come first: a docstring on one line is one string token,
+// and an unterminated one (a multi-line docstring's first line) runs to the end.
+const TOKEN_PATTERN = /(#.*$)|(""".*?"""|'''.*?'''|""".*$|'''.*$|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|(@[\w.]+)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w]*)|(\s+|.)/g;
 
 function classifyWord(word: string, language: CodeLanguage, isFirstWord: boolean): TokenKind {
   if (language === 'python') {

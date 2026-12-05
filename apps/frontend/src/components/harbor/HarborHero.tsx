@@ -20,7 +20,7 @@ export default function HarborHero({ evidence }: { evidence: HarborEvidenceRepor
     <header className="ui-stagger mb-14 flex flex-col items-start gap-5">
       <p className="hm-mono flex items-center gap-3 text-xs uppercase tracking-[0.2em] text-zinc-400">
         <span className="harbor-chip normal-case tracking-normal">
-          <span className="harbor-live-dot" aria-hidden />
+          <span className="harbor-live-dot" data-pending={isAllGreen ? undefined : ''} aria-hidden />
           {isAllGreen ? 'All validations passing' : 'Awaiting validation'}
         </span>
         Track 1 · Harbor 0.25.x
@@ -40,7 +40,10 @@ export default function HarborHero({ evidence }: { evidence: HarborEvidenceRepor
           <span className="harbor-chip"><CalendarClock size={14} aria-hidden />{formatGeneratedDate(evidence.generated_at)}</span>
         </div>
       )}
-      <Link href="/factory" className="ui-btn m-nudge mt-2 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium text-zinc-950" data-variant="primary">
+      <Link href="/factory" className="ui-btn m-nudge mt-2 inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-medium" data-variant="primary"
+        // Inline on purpose: the landing stylesheet colours every .hm-root link, and
+        // unlayered CSS beats Tailwind's layered text-* utility.
+        style={{ color: '#09090B' }}>
         Open the Task Factory <ArrowRight size={15} className="m-nudge__icon" aria-hidden />
       </Link>
     </header>

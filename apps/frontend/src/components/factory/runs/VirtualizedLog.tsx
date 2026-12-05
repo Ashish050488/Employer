@@ -18,7 +18,7 @@ const LEVEL_CLASS: Record<string, string> = { error: 'fx-log-error', warning: 'f
 
 function classifyLine(line: LogLine): string | undefined {
   if (line.level) return LEVEL_CLASS[line.level.toLowerCase()];
-  if (/\b(error|traceback|failed)\b/i.test(line.text)) return 'fx-log-error';
+  if (/\b(error|traceback|failed|unexpected)\b/i.test(line.text)) return 'fx-log-error';
   if (/\b(warn(ing)?)\b/i.test(line.text)) return 'fx-log-warning';
   if (/\b(passed|succeeded|reward[:=]\s*1(\.0)?)\b/i.test(line.text)) return 'fx-log-success';
   return undefined;

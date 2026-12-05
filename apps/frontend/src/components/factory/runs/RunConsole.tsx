@@ -116,7 +116,7 @@ export default function RunConsole({ runId }: { runId: string }) {
         <div className="fx-card-header">
           <h2 id="log-heading" className="fx-card-title">Log</h2>
           <span className="fx-faint fx-mono" style={{ fontSize: 11 }}>
-            {events.lineCount.toLocaleString()} lines{events.droppedLineCount > 0 ? ` (oldest ${events.droppedLineCount.toLocaleString()} trimmed)` : ''}
+            {events.lineCount.toLocaleString()} {events.lineCount === 1 ? 'line' : 'lines'}{events.droppedLineCount > 0 ? ` (oldest ${events.droppedLineCount.toLocaleString()} trimmed)` : ''}
           </span>
         </div>
         <VirtualizedLog linesRef={events.linesRef} lineCount={events.lineCount} firstLineNumber={events.droppedLineCount + 1} emptyMessage={isActive ? 'Waiting for output…' : 'No log output was recorded.'} />
