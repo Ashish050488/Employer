@@ -77,3 +77,27 @@ describe('harbor file parsers', () => {
     expect(parseMutationReport(null)).toBeNull();
   });
 });
+
+describe('toEvidenceSummary', () => {
+  it('maps the service field names onto the UI shape', async () => {
+    const { toEvidenceSummary } = await import('@/api/factory-api');
+    const summary = toEvidenceSummary({
+      totalTasks: 6,
+      distinctCategories: ['types', 'parsing'],
+      allNopZero: true,
+      allOracleOne: true,
+      allLintPassed: true,
+      repeatTrials: 2,
+      executionMode: 'local-worktree',
+      lastValidatedAt: '2026-12-05T18:58:40Z',
+    });
+    expect(summary.categories).toEqual(['types', 'parsing']);
+    expect(summary.generatedAt).toBe('2026-12-05T18:58:40Z');
+    expect(summary.dockerAvailable).toBe(false);
+  });
+
+  it('treats evidence produced by Harbor in Docker as Docker execution', async () => {
+    const { toEvidenceSummary } = await import('@/api/factory-api');
+    expect(toEvidenceSummary({ executionMode: 'harbor-docker' }).dockerAvailable).toBe(true);
+  });
+});

@@ -141,6 +141,32 @@ export function getFactoryRunEventsUrl(runId: string, lastEventId?: string | nul
   return buildUrl(`/runs/${encodeURIComponent(runId)}/events`, { lastEventId: lastEventId ?? undefined });
 }
 
+/** Field names the service uses where they differ from `FactoryEvidenceSummary`. */
+interface ServiceEvidenceSummary extends Partial<FactoryEvidenceSummary> {
+  distinctCategories?: string[];
+  lastValidatedAt?: string | null;
+}
+
+const DOCKER_EXECUTION_MODE = 'harbor-docker';
+
+/** Maps the service's evidence summary onto the shape the UI reads. */
+export function toEvidenceSummary(serviceSummary: ServiceEvidenceSummary): FactoryEvidenceSummary {
+  const executionMode = serviceSummary.executionMode ?? '';
+  return {
+    ...serviceSummary,
+    totalTasks: serviceSummary.totalTasks ?? 0,
+    categories: serviceSummary.categories ?? serviceSummary.distinctCategories ?? [],
+    allNopZero: serviceSummary.allNopZero ?? false,
+    allOracleOne: serviceSummary.allOracleOne ?? false,
+    allLintPassed: serviceSummary.allLintPassed ?? false,
+    repeatTrials: serviceSummary.repeatTrials ?? 0,
+    executionMode,
+    // "Docker execution" means the evidence itself came from Harbor in Docker.
+    dockerAvailable: serviceSummary.dockerAvailable ?? executionMode === DOCKER_EXECUTION_MODE,
+    generatedAt: serviceSummary.generatedAt ?? serviceSummary.lastValidatedAt ?? null,
+  };
+}
+
 export async function fetchFactoryEvidenceSummary(options: RequestOptions = {}): Promise<FactoryEvidenceSummary> {
-  return (await requestEnvelope<FactoryEvidenceSummary>('/evidence/summary', options)).data;
+  return toEvidenceSummary((await requestEnvelope<ServiceEvidenceSummary>('/evidence/summary', options)).data);
 }
