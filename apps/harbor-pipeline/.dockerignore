@@ -1,0 +1,30 @@
+# Local virtualenvs and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# Pipeline working state (re-created at runtime or bind-mounted)
+.cache/
+jobs/
+logs/
+
+# Generated outputs are bind-mounted at runtime, not baked into the image
+tasks/
+evidence/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Editor / OS noise
+.git/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
