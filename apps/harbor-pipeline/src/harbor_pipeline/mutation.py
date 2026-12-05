@@ -41,7 +41,7 @@ from .config import (
     to_pipeline_relative,
 )
 from .evidence import JsonlWriter, new_run_id, utc_now
-from .repo_manager import create_worktree, ensure_base_repo, remove_worktree
+from .repo_manager import build_worktree_path, create_worktree, ensure_base_repo, remove_worktree
 from .validator import TaskPackage, iter_task_packages
 
 MUTATION_STREAM_FILENAME = "mutation.jsonl"
@@ -374,7 +374,7 @@ def mutate_task(
 
     patch_path = (package.task_dir / "solution" / "solution.patch").resolve()
     patch_text = patch_path.read_text(encoding="utf-8")
-    worktree = repo_dir.parent / f"mutate-{package.slug}"
+    worktree = build_worktree_path(repo_dir, f"mutate-{package.slug}")
     create_worktree(repo_dir, package.base_commit, worktree)
     results: list[MutantResult] = []
     try:

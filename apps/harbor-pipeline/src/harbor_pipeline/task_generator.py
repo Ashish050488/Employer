@@ -44,6 +44,7 @@ from .packager import normalize_test_filename, package_harbor_task
 from .process_runner import parse_pytest_summary_line, run_streamed
 from .repo_manager import (
     CodebaseContext,
+    build_worktree_path,
     create_worktree,
     ensure_base_repo,
     extract_codebase_context,
@@ -214,7 +215,7 @@ def generate_from_blueprint(
     logs_dir: Path,
     verifier_network_mode: str,
 ) -> GenerationSummary:
-    worktree_dir = repo_dir.parent / f"worktree-{blueprint.slug}"
+    worktree_dir = build_worktree_path(repo_dir, f"worktree-{blueprint.slug}")
     create_worktree(repo_dir, context.base_commit, worktree_dir)
     try:
         verified = verify_candidate(
@@ -418,7 +419,7 @@ def generate_with_llm(
     repairs: list[str] = []
     verified: VerifiedCandidate | None = None
     payload: ImplementationPayload | None = None
-    worktree_dir = repo_dir.parent / f"worktree-{proposal.slug}"
+    worktree_dir = build_worktree_path(repo_dir, f"worktree-{proposal.slug}")
 
     for attempt_number in range(1, max_repair_attempts + 2):
         payload = request_validated(llm, system_prompt, prompt, ImplementationPayload, temperature=0.2)

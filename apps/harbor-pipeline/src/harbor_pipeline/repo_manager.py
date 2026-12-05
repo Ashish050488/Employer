@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -24,6 +25,15 @@ from .process_runner import parse_pytest_summary_line, run_streamed
 # `git worktree add/remove/prune` mutate shared metadata in the main repository, so
 # they are serialized when validations run in parallel.
 _WORKTREE_LOCK = threading.Lock()
+# Scratch worktrees live next to the shared click clone. The CLI and the factory
+# service can run pipeline commands at the same time, so every process gets its
+# own suffix and two runs never add or remove the same worktree path.
+_PROCESS_WORKTREE_SUFFIX = f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
+
+
+def build_worktree_path(repo_dir: Path, name: str) -> Path:
+    """Return a scratch worktree path that is unique to this process."""
+    return repo_dir.parent / f"{name}-{_PROCESS_WORKTREE_SUFFIX}"
 
 
 @dataclass(frozen=True)

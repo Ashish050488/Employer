@@ -614,3 +614,32 @@ def test_jsonl_writer_streams_and_summary_is_rebuilt(tmp_path: Path):
     assert summary["all_oracle_one"] is False
     assert len(summary["failed_trials"]) == 1
     assert summary["total_trial_seconds"] == 3.0
+
+
+def test_worktree_paths_are_unique_per_process(tmp_path: Path):
+    """The CLI and the factory service share one click clone; their scratch
+    worktrees must never collide (two runs once crashed on `git worktree add`)."""
+    import subprocess
+    import sys
+
+    from harbor_pipeline.repo_manager import build_worktree_path
+
+    repo_dir = tmp_path / "click"
+    this_process_path = build_worktree_path(repo_dir, "verify-task-oracle-1")
+    assert this_process_path.parent == tmp_path
+    assert this_process_path.name.startswith("verify-task-oracle-1-")
+    assert build_worktree_path(repo_dir, "verify-task-oracle-1") == this_process_path
+
+    other_process_name = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from pathlib import Path; from harbor_pipeline.repo_manager import build_worktree_path;"
+            f"print(build_worktree_path(Path({str(repo_dir)!r}), 'verify-task-oracle-1').name)",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**__import__("os").environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
+    ).stdout.strip()
+    assert other_process_name != this_process_path.name

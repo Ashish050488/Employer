@@ -25,7 +25,7 @@ from .config import (
 from .evidence import RUNS_FILENAME, JsonlWriter, new_run_id, utc_now, write_validation_summaries
 from .packager import lint_task_directory
 from .process_runner import run_streamed
-from .repo_manager import create_worktree, ensure_base_repo, remove_worktree
+from .repo_manager import build_worktree_path, create_worktree, ensure_base_repo, remove_worktree
 
 EXPECTED_REWARD_BY_AGENT = {"nop": 0.0, "oracle": 1.0}
 REWARD_TOLERANCE = 1e-6
@@ -238,7 +238,7 @@ def run_local_trial(
     python_executable: str,
     logs_dir: Path,
 ) -> TrialRunSummary:
-    worktree_dir = repo_dir.parent / f"verify-{package.slug}-{agent}-{trial_index}"
+    worktree_dir = build_worktree_path(repo_dir, f"verify-{package.slug}-{agent}-{trial_index}")
     log_path = logs_dir / f"{package.slug}-{agent}-{trial_index}.log"
     started_at = time.monotonic()
     create_worktree(repo_dir, package.base_commit, worktree_dir)
