@@ -231,13 +231,13 @@ Implement a `Duration` `ParamType` class and a default `DURATION` singleton in `
      - `d` (days)
      - `w` (weeks)
    - Example valid inputs: `"500ms"`, `"10s"`, `"1.5h"`, `"1h30m"`, `"2d 4h"`.
-   - Support leading `+` (and leading `-` only when `allow_negative=True`). Reject negative values when `allow_negative=False` via `self.fail(...)` (`BadParameter`).
-   - Reject empty strings, unknown units, trailing garbage, or non-string/non-timedelta values via `self.fail(...)`.
-   - Enforce `min_seconds` and `max_seconds` (inclusive) against `result.total_seconds()`, calling `self.fail(...)` when out of bounds.
+   - Support a single leading `+` (and a leading `-` only when `allow_negative=True`). The sign applies to the whole expression, so `"-1m30s"` is minus 90 seconds. Reject a leading `-` when `allow_negative=False` via `self.fail(...)` (`click.BadParameter`; exit code `2` on the command line).
+   - Reject empty strings, unknown units, trailing garbage, or values that are neither `str` nor `timedelta` (for example the integer `5`) via `self.fail(...)`.
+   - Enforce `min_seconds` and `max_seconds` (inclusive) against `result.total_seconds()`, calling `self.fail(...)` when out of bounds. This also applies to `timedelta` values passed in directly.
 4. **Click Integration**
    - `get_metavar` returns `"DURATION"`.
-   - `to_info_dict` includes `"min_seconds"`, `"max_seconds"`, and `"allow_negative"`.
-   - Implement `shell_complete` returning `CompletionItem` suggestions filtered by `incomplete`.
+   - `to_info_dict` includes `"min_seconds"`, `"max_seconds"`, and `"allow_negative"` (in addition to the keys every `ParamType` already reports, such as `"name"`).
+   - `shell_complete(ctx, param, incomplete)` returns one `click.shell_completion.CompletionItem` for each of the fixed suggestions `500ms`, `5s`, `30s`, `5m`, `1h`, `24h` (in that order) whose text starts with `incomplete`.
 """
 
 DURATION_TESTS = '''from datetime import timedelta
@@ -302,9 +302,34 @@ def test_duration_invalid_inputs_and_constructor_validation(runner):
     def cli(t):
         pass
 
-    for bad in ["", "abc", "10x", "5s foo", "-1s"]:
+    for bad in ["", "abc", "10x", "5s foo", "-1s", "h", "++5s"]:
         res = runner.invoke(cli, ["--t", bad])
-        assert res.exit_code == 2
+        assert res.exit_code == 2, bad
+
+    for bad_value in [5, 1.5, None]:
+        with pytest.raises(click.BadParameter):
+            click.DURATION.convert(bad_value, None, None)
+
+
+def test_duration_case_whitespace_and_plus_sign():
+    dtype = click.Duration()
+    assert dtype.convert("  1H30M  ", None, None) == timedelta(seconds=5400)
+    assert dtype.convert("+10s", None, None) == timedelta(seconds=10)
+    assert dtype.convert("1.5h", None, None) == timedelta(seconds=5400)
+    assert dtype.convert("2W", None, None) == timedelta(weeks=2)
+
+
+def test_duration_bounds_apply_to_timedelta_and_are_inclusive():
+    dtype = click.Duration(min_seconds=1.0, max_seconds=60.0)
+    assert dtype.convert("1s", None, None) == timedelta(seconds=1)
+    assert dtype.convert("60s", None, None) == timedelta(seconds=60)
+    with pytest.raises(click.BadParameter):
+        dtype.convert(timedelta(minutes=5), None, None)
+    with pytest.raises(click.BadParameter):
+        dtype.convert(timedelta(milliseconds=10), None, None)
+    assert click.types.Duration is click.Duration
+    assert click.types.DURATION is click.DURATION
+    assert isinstance(click.DURATION, click.ParamType)
 
 
 def test_duration_metadata_and_shell_complete():
@@ -325,7 +350,11 @@ def test_duration_metadata_and_shell_complete():
     assert dtype.get_metavar(param, ctx) == "DURATION"
     completions = dtype.shell_complete(ctx, param, "5")
     assert all(isinstance(c, CompletionItem) for c in completions)
-    assert any(c.value == "5s" for c in completions)
+    assert [c.value for c in completions] == ["500ms", "5s", "5m"]
+    assert [c.value for c in dtype.shell_complete(ctx, param, "")] == [
+        "500ms", "5s", "30s", "5m", "1h", "24h"
+    ]
+    assert dtype.shell_complete(ctx, param, "9") == []
 '''
 
 
@@ -422,14 +451,17 @@ Extend `click.Option` (and `@click.option(...)`) with a `mutually_exclusive` par
 ## Requirements
 
 1. **Option Parameter**
-   - Add `mutually_exclusive: Sequence[str] | None = None` to `Option.__init__` and store it on the option as `self.mutually_exclusive` (as a `tuple[str, ...]`).
-   - Each entry in `mutually_exclusive` may identify the conflicting option either by its Python parameter `name` (e.g. `"yaml_out"`), kebab-case name (`"yaml-out"`), or CLI flag string (e.g. `"--yaml"` or `"-y"`).
+   - Add `mutually_exclusive: Sequence[str] | None = None` to `Option.__init__` (and therefore `@click.option(...)`) and store it on the option as `self.mutually_exclusive`, always as a `tuple[str, ...]` (`()` when `None` is given).
+   - `Option.to_info_dict()` output must stay unchanged (do not add new keys); existing tooling compares it exactly.
+   - Each entry in `mutually_exclusive` identifies another option of the same command by its Python parameter `name` (e.g. `"yaml_out"`), the same name in kebab-case (`"yaml-out"`), or any of its CLI flag strings, including short flags and the secondary flags of a boolean switch (e.g. `"--yaml"`, `"-y"`, or `"--no-color"` for `--color/--no-color`).
+   - A reference identifies the whole option: using **any** of that option's flags on the command line counts as providing it.
+   - References that match no parameter of the command, or that refer to the declaring option itself, are ignored.
 2. **Validation Semantics**
    - Validate mutually exclusive options in `Command.parse_args(ctx, args)` after all parameters are processed (and skip validation during `ctx.resilient_parsing`).
    - An option counts as provided only when its `ParameterSource` is `COMMANDLINE`, `ENVIRONMENT`, or `PROMPT`.
    - Options taking their `DEFAULT` or `DEFAULT_MAP` value must **not** trigger a conflict.
    - Symmetric declaration is not required: declaring `mutually_exclusive=["json"]` on `--yaml` must reject invocations where both `--yaml` and `--json` are supplied, regardless of argument order.
-   - When a conflict is detected, raise `click.UsageError` (exit code `2` via `CliRunner`) with a message naming both conflicting options (e.g., `Illegal usage: '--yaml' is mutually exclusive with '--json'.`).
+   - When a conflict is detected, raise `click.UsageError` (exit code `2` via `CliRunner`). The message must contain the words `mutually exclusive` and name both options by their first declared flag (`option.opts[0]`), for example `Illegal usage: '--yaml' is mutually exclusive with '--json'.`
 """
 
 MUTUALLY_EXCLUSIVE_TESTS = '''import click
@@ -514,6 +546,47 @@ def test_mutually_exclusive_resolves_kebab_short_and_secondary_references(runner
         result = runner.invoke(cli, ["--verbose", *conflicting])
         assert result.exit_code == 2, conflicting
         assert "mutually exclusive" in result.output
+
+
+def test_mutually_exclusive_prompt_and_default_map_sources(runner):
+    @click.command()
+    @click.option("--name", prompt=True, mutually_exclusive=["--anonymous"])
+    @click.option("--anonymous", is_flag=True)
+    def cli(name, anonymous):
+        click.echo(f"name={name} anonymous={anonymous}")
+
+    prompted = runner.invoke(cli, ["--anonymous"], input="bob\\n")
+    assert prompted.exit_code == 2
+    assert "mutually exclusive" in prompted.output
+
+    assert runner.invoke(cli, ["--name", "bob"]).exit_code == 0
+
+    @click.command()
+    @click.option("--format", default="text")
+    @click.option("--raw", is_flag=True, mutually_exclusive=["format"])
+    def mapped(format, raw):
+        click.echo(f"{format}:{raw}")
+
+    from_map = runner.invoke(mapped, ["--raw"], default_map={"format": "csv"})
+    assert from_map.exit_code == 0, from_map.output
+    assert from_map.output.strip() == "csv:True"
+
+
+def test_mutually_exclusive_attribute_and_ignored_references(runner):
+    option = click.Option(["--a"], mutually_exclusive=["b", "--c"])
+    assert option.mutually_exclusive == ("b", "--c")
+    assert click.Option(["--plain"]).mutually_exclusive == ()
+    assert "mutually_exclusive" not in option.to_info_dict()
+
+    @click.command()
+    @click.option("--a", is_flag=True, mutually_exclusive=["--a", "missing", "--nope"])
+    @click.option("--b", is_flag=True)
+    def cli(a, b):
+        click.echo(f"a={a} b={b}")
+
+    result = runner.invoke(cli, ["--a", "--b"])
+    assert result.exit_code == 0, result.output
+    assert result.output.strip() == "a=True b=True"
 '''
 
 
@@ -640,6 +713,7 @@ Add support for registering command aliases on `click.Group` via `add_command`, 
    - Maintain a mapping of alias -> canonical command name on the `Group` instance.
 2. **Conflict Detection**
    - Raise `ValueError` if an alias equals the target command's own name, collides with an existing command name, collides with an alias already registered for a different command, or if a new command is added whose name collides with an already registered alias.
+   - All checks run before anything is registered: a call that raises leaves the group unchanged (the command and none of its aliases are added).
 3. **Resolution & Help Behavior**
    - `Group.get_command(ctx, cmd_name)` resolves both canonical names and registered aliases to the underlying `Command`.
    - `Group.resolve_command(ctx, args)` sets the returned command name (and therefore `ctx.invoked_subcommand`) to the **canonical** command name even when invoked via an alias.
@@ -721,12 +795,48 @@ def test_group_alias_conflicts_raise_value_error():
 
     with pytest.raises(ValueError):
         cli.add_command(other, aliases=["rm"])
+    assert "other" not in cli.commands
 
     with pytest.raises(ValueError):
         cli.add_command(other, aliases=["remove"])
 
     with pytest.raises(ValueError):
         cli.add_command(other, name="rm")
+
+    with pytest.raises(ValueError):
+        cli.add_command(other, aliases=["other"])
+    assert "other" not in cli.commands
+
+    with pytest.raises(ValueError):
+        cli.add_command(other, aliases=["fresh", "rm"])
+    assert "other" not in cli.commands
+    ctx = click.Context(cli)
+    assert cli.get_command(ctx, "fresh") is None
+
+
+def test_get_command_and_list_commands_with_aliases():
+    @click.group()
+    def cli():
+        pass
+
+    @cli.command(aliases=["st"])
+    def status():
+        pass
+
+    @cli.command()
+    def log():
+        pass
+
+    ctx = click.Context(cli)
+    assert cli.get_command(ctx, "st") is status
+    assert cli.get_command(ctx, "status") is status
+    assert cli.get_command(ctx, "missing") is None
+    assert cli.list_commands(ctx) == ["log", "status"]
+
+    name, command, rest = cli.resolve_command(ctx, ["st", "--flag"])
+    assert name == "status"
+    assert command is status
+    assert rest == ["--flag"]
 '''
 
 
@@ -808,7 +918,8 @@ Large command-line tools are hard to read when every option is listed under a si
    - Every distinct `help_section` value is rendered as its own section whose heading is
      the section name followed by a colon (for example `Network:`), after `Options:`.
    - Sections appear in the order in which their first visible option is declared on
-     the command; options inside a section keep their declaration order.
+     the command (the order of `command.params`, which for decorators is top to bottom);
+     options inside a section keep their declaration order.
    - Hidden options never appear, and a section whose options are all hidden must not
      produce a heading.
    - If every visible option has a section, the plain `Options:` section still contains
@@ -900,7 +1011,7 @@ def test_help_section_validation_and_info_dict():
     assert "help_section" not in option.to_info_dict()
     assert click.Option(["--plain"]).help_section is None
 
-    for bad_value in ["", "   "]:
+    for bad_value in ["", "   ", 5, ["Network"]]:
         with pytest.raises(ValueError):
             click.Option(["--broken"], help_section=bad_value)
 '''
@@ -1039,6 +1150,8 @@ of invalid answers.
    - Add `prompt_max_attempts: int | None = None` to `click.Option` and store it as
      `self.prompt_max_attempts`. When the option prompts (including the yes/no
      confirmation used for boolean flags) the value is forwarded as `max_attempts`.
+   - `Option.to_info_dict()` output must stay unchanged (do not add new keys); existing
+     tooling compares it exactly.
 """
 
 PROMPT_MAX_ATTEMPTS_TESTS = '''import pytest
@@ -1225,13 +1338,17 @@ Add opt-in support for this convention to `click.Option`.
 2. **Resolution Rules (when `envvar_file=True`)**
    - Candidate environment variable names are, in order: the option's `envvar` value(s)
      (a single string or a sequence), followed by the automatic
-     `<auto_envvar_prefix>_<NAME>` variable when auto env vars apply to the option.
+     `<auto_envvar_prefix>_<NAME>` variable (option name upper-cased) when auto env vars
+     apply to the option.
    - For each candidate `NAME`, in order:
      - if `NAME` is set to a non-empty value, that value is used;
-     - otherwise, if `NAME_FILE` is set to a non-empty path, the file is read as UTF-8
-       text, exactly one trailing line ending (`\\n` or `\\r\\n`) is removed, and the
-       result is used unless it is empty (an empty file is treated like an unset variable
-       and resolution continues with the next candidate).
+     - otherwise (`NAME` unset or empty), if `NAME_FILE` is set to a non-empty path, the
+       file is read as UTF-8 text, exactly one trailing line ending (`\\n` or `\\r\\n`)
+       is removed (further line endings are kept), and the result is used unless it is
+       empty (an empty file is treated like an unset variable and resolution continues
+       with the next candidate).
+   - The first candidate that yields a value wins, so a file named by an earlier
+     candidate's `NAME_FILE` takes precedence over a later candidate's direct value.
    - A value read from a file is reported as `ParameterSource.ENVIRONMENT` and goes
      through the option's normal type conversion.
    - If `NAME_FILE` points to a file that cannot be read, fail with `click.BadParameter`
@@ -1313,6 +1430,30 @@ def test_envvar_file_unreadable_file_is_usage_error(runner, tmp_path):
     result = runner.invoke(_build_cli(), [], env={"APP_TOKEN_FILE": str(missing)})
     assert result.exit_code == 2
     assert "APP_TOKEN_FILE" in result.output
+
+
+def test_envvar_file_empty_variable_extra_newlines_and_candidate_order(runner, tmp_path):
+    secret_file = tmp_path / "token.txt"
+    secret_file.write_bytes(b"abc\\n\\n")
+
+    @click.command()
+    @click.option("--token", envvar=["FIRST_TOKEN", "SECOND_TOKEN"], envvar_file=True)
+    def cli(token):
+        click.echo(f"token={token!r}")
+
+    empty_direct = runner.invoke(
+        cli, [], env={"FIRST_TOKEN": "", "FIRST_TOKEN_FILE": str(secret_file)}
+    )
+    assert empty_direct.exit_code == 0, empty_direct.output
+    assert "token='abc\\\\n'" in empty_direct.output
+
+    first_wins = runner.invoke(
+        cli, [], env={"FIRST_TOKEN_FILE": str(secret_file), "SECOND_TOKEN": "second"}
+    )
+    assert "token='abc\\\\n'" in first_wins.output
+
+    second_only = runner.invoke(cli, [], env={"SECOND_TOKEN": "second"})
+    assert "token='second'" in second_only.output
 
 
 def test_envvar_file_is_opt_in(runner, tmp_path):

@@ -29,3 +29,5 @@ of invalid answers.
    - Add `prompt_max_attempts: int | None = None` to `click.Option` and store it as
      `self.prompt_max_attempts`. When the option prompts (including the yes/no
      confirmation used for boolean flags) the value is forwarded as `max_attempts`.
+   - `Option.to_info_dict()` output must stay unchanged (do not add new keys); existing
+     tooling compares it exactly.

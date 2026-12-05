@@ -1,7 +1,9 @@
 [
   "tests/test_feature_mutually_exclusive_options.py::test_mutually_exclusive_accepts_flag_string_and_ignores_default",
+  "tests/test_feature_mutually_exclusive_options.py::test_mutually_exclusive_attribute_and_ignored_references",
   "tests/test_feature_mutually_exclusive_options.py::test_mutually_exclusive_detects_envvar_conflict",
   "tests/test_feature_mutually_exclusive_options.py::test_mutually_exclusive_flags_reject_both",
+  "tests/test_feature_mutually_exclusive_options.py::test_mutually_exclusive_prompt_and_default_map_sources",
   "tests/test_feature_mutually_exclusive_options.py::test_mutually_exclusive_resilient_parsing_does_not_fail",
   "tests/test_feature_mutually_exclusive_options.py::test_mutually_exclusive_resolves_kebab_short_and_secondary_references"
 ]

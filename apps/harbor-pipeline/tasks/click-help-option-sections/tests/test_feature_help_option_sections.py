@@ -80,6 +80,6 @@ def test_help_section_validation_and_info_dict():
     assert "help_section" not in option.to_info_dict()
     assert click.Option(["--plain"]).help_section is None
 
-    for bad_value in ["", "   "]:
+    for bad_value in ["", "   ", 5, ["Network"]]:
         with pytest.raises(ValueError):
             click.Option(["--broken"], help_section=bad_value)

@@ -60,9 +60,34 @@ def test_duration_invalid_inputs_and_constructor_validation(runner):
     def cli(t):
         pass
 
-    for bad in ["", "abc", "10x", "5s foo", "-1s"]:
+    for bad in ["", "abc", "10x", "5s foo", "-1s", "h", "++5s"]:
         res = runner.invoke(cli, ["--t", bad])
-        assert res.exit_code == 2
+        assert res.exit_code == 2, bad
+
+    for bad_value in [5, 1.5, None]:
+        with pytest.raises(click.BadParameter):
+            click.DURATION.convert(bad_value, None, None)
+
+
+def test_duration_case_whitespace_and_plus_sign():
+    dtype = click.Duration()
+    assert dtype.convert("  1H30M  ", None, None) == timedelta(seconds=5400)
+    assert dtype.convert("+10s", None, None) == timedelta(seconds=10)
+    assert dtype.convert("1.5h", None, None) == timedelta(seconds=5400)
+    assert dtype.convert("2W", None, None) == timedelta(weeks=2)
+
+
+def test_duration_bounds_apply_to_timedelta_and_are_inclusive():
+    dtype = click.Duration(min_seconds=1.0, max_seconds=60.0)
+    assert dtype.convert("1s", None, None) == timedelta(seconds=1)
+    assert dtype.convert("60s", None, None) == timedelta(seconds=60)
+    with pytest.raises(click.BadParameter):
+        dtype.convert(timedelta(minutes=5), None, None)
+    with pytest.raises(click.BadParameter):
+        dtype.convert(timedelta(milliseconds=10), None, None)
+    assert click.types.Duration is click.Duration
+    assert click.types.DURATION is click.DURATION
+    assert isinstance(click.DURATION, click.ParamType)
 
 
 def test_duration_metadata_and_shell_complete():
@@ -83,4 +108,8 @@ def test_duration_metadata_and_shell_complete():
     assert dtype.get_metavar(param, ctx) == "DURATION"
     completions = dtype.shell_complete(ctx, param, "5")
     assert all(isinstance(c, CompletionItem) for c in completions)
-    assert any(c.value == "5s" for c in completions)
+    assert [c.value for c in completions] == ["500ms", "5s", "5m"]
+    assert [c.value for c in dtype.shell_complete(ctx, param, "")] == [
+        "500ms", "5s", "30s", "5m", "1h", "24h"
+    ]
+    assert dtype.shell_complete(ctx, param, "9") == []

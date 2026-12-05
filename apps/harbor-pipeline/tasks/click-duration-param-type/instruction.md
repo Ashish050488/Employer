@@ -22,10 +22,10 @@ Implement a `Duration` `ParamType` class and a default `DURATION` singleton in `
      - `d` (days)
      - `w` (weeks)
    - Example valid inputs: `"500ms"`, `"10s"`, `"1.5h"`, `"1h30m"`, `"2d 4h"`.
-   - Support leading `+` (and leading `-` only when `allow_negative=True`). Reject negative values when `allow_negative=False` via `self.fail(...)` (`BadParameter`).
-   - Reject empty strings, unknown units, trailing garbage, or non-string/non-timedelta values via `self.fail(...)`.
-   - Enforce `min_seconds` and `max_seconds` (inclusive) against `result.total_seconds()`, calling `self.fail(...)` when out of bounds.
+   - Support a single leading `+` (and a leading `-` only when `allow_negative=True`). The sign applies to the whole expression, so `"-1m30s"` is minus 90 seconds. Reject a leading `-` when `allow_negative=False` via `self.fail(...)` (`click.BadParameter`; exit code `2` on the command line).
+   - Reject empty strings, unknown units, trailing garbage, or values that are neither `str` nor `timedelta` (for example the integer `5`) via `self.fail(...)`.
+   - Enforce `min_seconds` and `max_seconds` (inclusive) against `result.total_seconds()`, calling `self.fail(...)` when out of bounds. This also applies to `timedelta` values passed in directly.
 4. **Click Integration**
    - `get_metavar` returns `"DURATION"`.
-   - `to_info_dict` includes `"min_seconds"`, `"max_seconds"`, and `"allow_negative"`.
-   - Implement `shell_complete` returning `CompletionItem` suggestions filtered by `incomplete`.
+   - `to_info_dict` includes `"min_seconds"`, `"max_seconds"`, and `"allow_negative"` (in addition to the keys every `ParamType` already reports, such as `"name"`).
+   - `shell_complete(ctx, param, incomplete)` returns one `click.shell_completion.CompletionItem` for each of the fixed suggestions `500ms`, `5s`, `30s`, `5m`, `1h`, `24h` (in that order) whose text starts with `incomplete`.

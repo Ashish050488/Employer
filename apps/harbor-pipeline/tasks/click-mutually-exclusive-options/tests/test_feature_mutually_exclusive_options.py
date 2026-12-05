@@ -80,3 +80,44 @@ def test_mutually_exclusive_resolves_kebab_short_and_secondary_references(runner
         result = runner.invoke(cli, ["--verbose", *conflicting])
         assert result.exit_code == 2, conflicting
         assert "mutually exclusive" in result.output
+
+
+def test_mutually_exclusive_prompt_and_default_map_sources(runner):
+    @click.command()
+    @click.option("--name", prompt=True, mutually_exclusive=["--anonymous"])
+    @click.option("--anonymous", is_flag=True)
+    def cli(name, anonymous):
+        click.echo(f"name={name} anonymous={anonymous}")
+
+    prompted = runner.invoke(cli, ["--anonymous"], input="bob\n")
+    assert prompted.exit_code == 2
+    assert "mutually exclusive" in prompted.output
+
+    assert runner.invoke(cli, ["--name", "bob"]).exit_code == 0
+
+    @click.command()
+    @click.option("--format", default="text")
+    @click.option("--raw", is_flag=True, mutually_exclusive=["format"])
+    def mapped(format, raw):
+        click.echo(f"{format}:{raw}")
+
+    from_map = runner.invoke(mapped, ["--raw"], default_map={"format": "csv"})
+    assert from_map.exit_code == 0, from_map.output
+    assert from_map.output.strip() == "csv:True"
+
+
+def test_mutually_exclusive_attribute_and_ignored_references(runner):
+    option = click.Option(["--a"], mutually_exclusive=["b", "--c"])
+    assert option.mutually_exclusive == ("b", "--c")
+    assert click.Option(["--plain"]).mutually_exclusive == ()
+    assert "mutually_exclusive" not in option.to_info_dict()
+
+    @click.command()
+    @click.option("--a", is_flag=True, mutually_exclusive=["--a", "missing", "--nope"])
+    @click.option("--b", is_flag=True)
+    def cli(a, b):
+        click.echo(f"a={a} b={b}")
+
+    result = runner.invoke(cli, ["--a", "--b"])
+    assert result.exit_code == 0, result.output
+    assert result.output.strip() == "a=True b=True"

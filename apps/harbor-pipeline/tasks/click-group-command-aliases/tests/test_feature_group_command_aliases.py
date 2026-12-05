@@ -73,9 +73,45 @@ def test_group_alias_conflicts_raise_value_error():
 
     with pytest.raises(ValueError):
         cli.add_command(other, aliases=["rm"])
+    assert "other" not in cli.commands
 
     with pytest.raises(ValueError):
         cli.add_command(other, aliases=["remove"])
 
     with pytest.raises(ValueError):
         cli.add_command(other, name="rm")
+
+    with pytest.raises(ValueError):
+        cli.add_command(other, aliases=["other"])
+    assert "other" not in cli.commands
+
+    with pytest.raises(ValueError):
+        cli.add_command(other, aliases=["fresh", "rm"])
+    assert "other" not in cli.commands
+    ctx = click.Context(cli)
+    assert cli.get_command(ctx, "fresh") is None
+
+
+def test_get_command_and_list_commands_with_aliases():
+    @click.group()
+    def cli():
+        pass
+
+    @cli.command(aliases=["st"])
+    def status():
+        pass
+
+    @cli.command()
+    def log():
+        pass
+
+    ctx = click.Context(cli)
+    assert cli.get_command(ctx, "st") is status
+    assert cli.get_command(ctx, "status") is status
+    assert cli.get_command(ctx, "missing") is None
+    assert cli.list_commands(ctx) == ["log", "status"]
+
+    name, command, rest = cli.resolve_command(ctx, ["st", "--flag"])
+    assert name == "status"
+    assert command is status
+    assert rest == ["--flag"]

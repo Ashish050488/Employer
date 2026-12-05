@@ -74,6 +74,30 @@ def test_envvar_file_unreadable_file_is_usage_error(runner, tmp_path):
     assert "APP_TOKEN_FILE" in result.output
 
 
+def test_envvar_file_empty_variable_extra_newlines_and_candidate_order(runner, tmp_path):
+    secret_file = tmp_path / "token.txt"
+    secret_file.write_bytes(b"abc\n\n")
+
+    @click.command()
+    @click.option("--token", envvar=["FIRST_TOKEN", "SECOND_TOKEN"], envvar_file=True)
+    def cli(token):
+        click.echo(f"token={token!r}")
+
+    empty_direct = runner.invoke(
+        cli, [], env={"FIRST_TOKEN": "", "FIRST_TOKEN_FILE": str(secret_file)}
+    )
+    assert empty_direct.exit_code == 0, empty_direct.output
+    assert "token='abc\\n'" in empty_direct.output
+
+    first_wins = runner.invoke(
+        cli, [], env={"FIRST_TOKEN_FILE": str(secret_file), "SECOND_TOKEN": "second"}
+    )
+    assert "token='abc\\n'" in first_wins.output
+
+    second_only = runner.invoke(cli, [], env={"SECOND_TOKEN": "second"})
+    assert "token='second'" in second_only.output
+
+
 def test_envvar_file_is_opt_in(runner, tmp_path):
     secret_file = tmp_path / "token.txt"
     secret_file.write_text("ignored\n", encoding="utf-8")

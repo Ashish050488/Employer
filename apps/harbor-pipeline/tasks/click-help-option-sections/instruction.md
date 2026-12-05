@@ -18,7 +18,8 @@ Large command-line tools are hard to read when every option is listed under a si
    - Every distinct `help_section` value is rendered as its own section whose heading is
      the section name followed by a colon (for example `Network:`), after `Options:`.
    - Sections appear in the order in which their first visible option is declared on
-     the command; options inside a section keep their declaration order.
+     the command (the order of `command.params`, which for decorators is top to bottom);
+     options inside a section keep their declaration order.
    - Hidden options never appear, and a section whose options are all hidden must not
      produce a heading.
    - If every visible option has a section, the plain `Options:` section still contains
