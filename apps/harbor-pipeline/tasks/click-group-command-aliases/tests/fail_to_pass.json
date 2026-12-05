@@ -1,5 +1,5 @@
 [
-  "tests/test_feature_command_aliases.py::test_group_command_and_subgroup_aliases",
-  "tests/test_feature_command_aliases.py::test_add_command_aliases_and_help_listing",
-  "tests/test_feature_command_aliases.py::test_group_alias_conflicts_raise_value_error"
+  "tests/test_feature_group_command_aliases.py::test_add_command_aliases_and_help_listing",
+  "tests/test_feature_group_command_aliases.py::test_group_alias_conflicts_raise_value_error",
+  "tests/test_feature_group_command_aliases.py::test_group_command_and_subgroup_aliases"
 ]

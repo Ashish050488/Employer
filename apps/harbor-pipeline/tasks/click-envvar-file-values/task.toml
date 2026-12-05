@@ -1,0 +1,51 @@
+schema_version = "1.4"
+
+[task]
+name = "jobmesh/click-envvar-file-values"
+version = "1.0.0"
+description = "Opt-in Option(envvar_file=True) reading secrets from files whose path is given by <NAME>_FILE environment variables."
+keywords = [ "track-1", "click", "environment",]
+[[task.authors]]
+name = "JobMesh Pipeline"
+email = "dev@jobmesh.in"
+
+[metadata]
+repo = "pallets/click"
+repo_url = "https://github.com/pallets/click.git"
+base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"
+release_tag = "8.5.1"
+license = "BSD-3-Clause"
+language = "Python"
+test_runner = "pytest"
+pytest_version = "8.4.1"
+category = "environment"
+difficulty = "medium"
+generator_mode = "blueprint"
+tags = [ "click", "environment",]
+upstream_refs_checked = [ "8.5.1", "8.5.0", "8.4.2", "origin/main", "origin/stable",]
+
+[verifier]
+timeout_sec = 900.0
+environment_mode = "shared"
+network_mode = "no-network"
+
+[agent]
+timeout_sec = 1800.0
+
+[environment]
+network_mode = "public"
+build_timeout_sec = 900.0
+os = "linux"
+
+[metadata.regression]
+selection = "all tests passing at base_commit (no sampling)"
+count = 2356
+collected_on = "windows-amd64"
+python_version = "3.13.3"
+pytest_version = "8.4.1"
+skipped_on_collection_host = 102
+
+[metadata.harbor.lint]
+ignore = [ "shared-verifier",]
+
+[metadata.regression.excluded]

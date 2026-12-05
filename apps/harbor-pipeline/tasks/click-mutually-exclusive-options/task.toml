@@ -17,19 +17,35 @@ release_tag = "8.5.1"
 license = "BSD-3-Clause"
 language = "Python"
 test_runner = "pytest"
+pytest_version = "8.4.1"
 category = "parsing"
 difficulty = "medium"
 generator_mode = "blueprint"
 tags = [ "click", "parsing",]
+upstream_refs_checked = [ "8.5.1", "8.5.0", "8.4.2", "origin/main", "origin/stable",]
 
 [verifier]
-timeout_sec = 600.0
+timeout_sec = 900.0
 environment_mode = "shared"
+network_mode = "no-network"
 
 [agent]
-timeout_sec = 600.0
+timeout_sec = 1800.0
 
 [environment]
 network_mode = "public"
-build_timeout_sec = 600.0
+build_timeout_sec = 900.0
 os = "linux"
+
+[metadata.regression]
+selection = "all tests passing at base_commit (no sampling)"
+count = 2356
+collected_on = "windows-amd64"
+python_version = "3.13.3"
+pytest_version = "8.4.1"
+skipped_on_collection_host = 102
+
+[metadata.harbor.lint]
+ignore = [ "shared-verifier",]
+
+[metadata.regression.excluded]

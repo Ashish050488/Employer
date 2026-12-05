@@ -6,6 +6,9 @@ RUN apt-get update \
 
 WORKDIR /app
 
-RUN git clone https://github.com/pallets/click.git /app \
-    && git checkout cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 \
-    && pip install --no-cache-dir -e . "pytest==8.4.1"
+RUN git init -q /app \
+    && git -C /app remote add origin https://github.com/pallets/click.git \
+    && git -C /app fetch -q --depth 1 origin cf19179e8e2fd54c601378cec9e0d21bb12b6fb1 \
+    && git -C /app checkout -q --detach FETCH_HEAD \
+    && git -C /app remote remove origin \
+    && pip install --no-cache-dir -e /app "pytest==8.4.1"

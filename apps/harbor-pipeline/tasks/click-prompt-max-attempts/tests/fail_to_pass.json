@@ -1,0 +1,7 @@
+[
+  "tests/test_feature_prompt_max_attempts.py::test_confirm_max_attempts",
+  "tests/test_feature_prompt_max_attempts.py::test_option_prompt_max_attempts_and_validation",
+  "tests/test_feature_prompt_max_attempts.py::test_prompt_aborts_after_max_attempts",
+  "tests/test_feature_prompt_max_attempts.py::test_prompt_confirmation_mismatch_counts_as_attempt",
+  "tests/test_feature_prompt_max_attempts.py::test_prompt_succeeds_within_limit_and_ignores_empty_input"
+]

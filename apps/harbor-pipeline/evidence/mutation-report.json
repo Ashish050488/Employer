@@ -1,0 +1,360 @@
+{
+  "run_id": "mutate-20261205T183922Z-326803",
+  "generated_at": "2026-12-05T18:42:07+00:00",
+  "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
+  "max_mutants_per_task": 40,
+  "full_grade": false,
+  "total_mutants": 167,
+  "total_killed": 158,
+  "overall_kill_rate": 0.9461,
+  "tasks": [
+    {
+      "slug": "click-duration-param-type",
+      "category": "types",
+      "task_dir": "tasks/click-duration-param-type",
+      "total_mutants": 40,
+      "killed": 38,
+      "survived": 2,
+      "invalid": 0,
+      "kill_rate": 0.95,
+      "by_operator": {
+        "revert-hunk": {
+          "total": 4,
+          "killed": 4
+        },
+        "negate-condition": {
+          "total": 12,
+          "killed": 12
+        },
+        "replace-return": {
+          "total": 5,
+          "killed": 4
+        },
+        "flip-boolean": {
+          "total": 8,
+          "killed": 7
+        },
+        "delete-raise": {
+          "total": 1,
+          "killed": 1
+        },
+        "flip-comparison": {
+          "total": 10,
+          "killed": 10
+        }
+      },
+      "survivors": [
+        {
+          "mutant_id": "replace-return:src/click/types.py:644:570c6dea",
+          "operator": "replace-return",
+          "description": "return \"Duration\" -> return None",
+          "file_path": "src/click/types.py",
+          "line": 644,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 28.176
+        },
+        {
+          "mutant_id": "flip-boolean:src/click/types.py:601:800a7384",
+          "operator": "flip-boolean",
+          "description": "False -> True",
+          "file_path": "src/click/types.py",
+          "line": 601,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 11.335
+        }
+      ]
+    },
+    {
+      "slug": "click-envvar-file-values",
+      "category": "environment",
+      "task_dir": "tasks/click-envvar-file-values",
+      "total_mutants": 21,
+      "killed": 20,
+      "survived": 1,
+      "invalid": 0,
+      "kill_rate": 0.9524,
+      "by_operator": {
+        "revert-hunk": {
+          "total": 4,
+          "killed": 4
+        },
+        "negate-condition": {
+          "total": 9,
+          "killed": 9
+        },
+        "replace-return": {
+          "total": 4,
+          "killed": 4
+        },
+        "flip-boolean": {
+          "total": 2,
+          "killed": 1
+        },
+        "flip-comparison": {
+          "total": 1,
+          "killed": 1
+        },
+        "delete-raise": {
+          "total": 1,
+          "killed": 1
+        }
+      },
+      "survivors": [
+        {
+          "mutant_id": "flip-boolean:src/click/core.py:3591:bde1dcd5",
+          "operator": "flip-boolean",
+          "description": "and -> or",
+          "file_path": "src/click/core.py",
+          "line": 3591,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 28.65
+        }
+      ]
+    },
+    {
+      "slug": "click-group-command-aliases",
+      "category": "routing",
+      "task_dir": "tasks/click-group-command-aliases",
+      "total_mutants": 30,
+      "killed": 30,
+      "survived": 0,
+      "invalid": 0,
+      "kill_rate": 1.0,
+      "by_operator": {
+        "revert-hunk": {
+          "total": 7,
+          "killed": 7
+        },
+        "negate-condition": {
+          "total": 6,
+          "killed": 6
+        },
+        "replace-return": {
+          "total": 3,
+          "killed": 3
+        },
+        "flip-comparison": {
+          "total": 7,
+          "killed": 7
+        },
+        "delete-raise": {
+          "total": 3,
+          "killed": 3
+        },
+        "flip-boolean": {
+          "total": 4,
+          "killed": 4
+        }
+      },
+      "survivors": []
+    },
+    {
+      "slug": "click-help-option-sections",
+      "category": "formatting",
+      "task_dir": "tasks/click-help-option-sections",
+      "total_mutants": 12,
+      "killed": 12,
+      "survived": 0,
+      "invalid": 0,
+      "kill_rate": 1.0,
+      "by_operator": {
+        "revert-hunk": {
+          "total": 3,
+          "killed": 3
+        },
+        "negate-condition": {
+          "total": 3,
+          "killed": 3
+        },
+        "flip-boolean": {
+          "total": 3,
+          "killed": 3
+        },
+        "delete-raise": {
+          "total": 1,
+          "killed": 1
+        },
+        "flip-comparison": {
+          "total": 2,
+          "killed": 2
+        }
+      },
+      "survivors": []
+    },
+    {
+      "slug": "click-mutually-exclusive-options",
+      "category": "parsing",
+      "task_dir": "tasks/click-mutually-exclusive-options",
+      "total_mutants": 32,
+      "killed": 28,
+      "survived": 4,
+      "invalid": 0,
+      "kill_rate": 0.875,
+      "by_operator": {
+        "revert-hunk": {
+          "total": 5,
+          "killed": 4
+        },
+        "negate-condition": {
+          "total": 9,
+          "killed": 9
+        },
+        "replace-return": {
+          "total": 4,
+          "killed": 4
+        },
+        "flip-comparison": {
+          "total": 8,
+          "killed": 8
+        },
+        "flip-boolean": {
+          "total": 5,
+          "killed": 2
+        },
+        "delete-raise": {
+          "total": 1,
+          "killed": 1
+        }
+      },
+      "survivors": [
+        {
+          "mutant_id": "revert-hunk:src/click/core.py:2",
+          "operator": "revert-hunk",
+          "description": "Drop hunk 3/5 of src/click/core.py",
+          "file_path": "src/click/core.py",
+          "line": 3024,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 18.87
+        },
+        {
+          "mutant_id": "flip-boolean:src/click/core.py:1428:54d0adc2",
+          "operator": "flip-boolean",
+          "description": "or -> and",
+          "file_path": "src/click/core.py",
+          "line": 1428,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 10.412
+        },
+        {
+          "mutant_id": "flip-boolean:src/click/core.py:1424:da42e5eb",
+          "operator": "flip-boolean",
+          "description": "or -> and",
+          "file_path": "src/click/core.py",
+          "line": 1424,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 10.631
+        },
+        {
+          "mutant_id": "flip-boolean:src/click/core.py:1435:12ec0bee",
+          "operator": "flip-boolean",
+          "description": "or -> and",
+          "file_path": "src/click/core.py",
+          "line": 1435,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 9.596
+        }
+      ]
+    },
+    {
+      "slug": "click-prompt-max-attempts",
+      "category": "termui",
+      "task_dir": "tasks/click-prompt-max-attempts",
+      "total_mutants": 32,
+      "killed": 30,
+      "survived": 2,
+      "invalid": 0,
+      "kill_rate": 0.9375,
+      "by_operator": {
+        "revert-hunk": {
+          "total": 14,
+          "killed": 12
+        },
+        "replace-return": {
+          "total": 2,
+          "killed": 2
+        },
+        "negate-condition": {
+          "total": 3,
+          "killed": 3
+        },
+        "flip-boolean": {
+          "total": 4,
+          "killed": 4
+        },
+        "delete-raise": {
+          "total": 3,
+          "killed": 3
+        },
+        "flip-comparison": {
+          "total": 6,
+          "killed": 6
+        }
+      },
+      "survivors": [
+        {
+          "mutant_id": "revert-hunk:src/click/termui.py:1",
+          "operator": "revert-hunk",
+          "description": "Drop hunk 2/10 of src/click/termui.py",
+          "file_path": "src/click/termui.py",
+          "line": 157,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 14.307
+        },
+        {
+          "mutant_id": "revert-hunk:src/click/termui.py:2",
+          "operator": "revert-hunk",
+          "description": "Drop hunk 3/10 of src/click/termui.py",
+          "file_path": "src/click/termui.py",
+          "line": 173,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 11.948
+        }
+      ]
+    }
+  ]
+}

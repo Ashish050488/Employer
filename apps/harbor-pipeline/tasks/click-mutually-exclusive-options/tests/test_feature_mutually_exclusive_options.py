@@ -62,3 +62,21 @@ def test_mutually_exclusive_resilient_parsing_does_not_fail():
     with cli.make_context("cli", ["--a", "--b"], resilient_parsing=True) as ctx:
         assert ctx.params["a"] is True
         assert ctx.params["b"] is True
+
+
+def test_mutually_exclusive_resolves_kebab_short_and_secondary_references(runner):
+    @click.command()
+    @click.option("--yaml-out", is_flag=True)
+    @click.option("-q", "--quiet", is_flag=True)
+    @click.option("--color/--no-color", default=None)
+    @click.option("--verbose", is_flag=True, mutually_exclusive=["yaml-out", "-q", "--no-color"])
+    def cli(yaml_out, quiet, color, verbose):
+        click.echo("ok")
+
+    assert runner.invoke(cli, ["--verbose"]).exit_code == 0
+    assert runner.invoke(cli, ["--quiet", "--yaml-out", "--no-color"]).exit_code == 0
+
+    for conflicting in (["--yaml-out"], ["-q"], ["--quiet"], ["--no-color"]):
+        result = runner.invoke(cli, ["--verbose", *conflicting])
+        assert result.exit_code == 2, conflicting
+        assert "mutually exclusive" in result.output

@@ -1,0 +1,7 @@
+[
+  "tests/test_feature_help_option_sections.py::test_help_section_validation_and_info_dict",
+  "tests/test_feature_help_option_sections.py::test_help_sections_all_sectioned_keeps_help_in_options",
+  "tests/test_feature_help_option_sections.py::test_help_sections_render_before_group_commands",
+  "tests/test_feature_help_option_sections.py::test_help_sections_render_in_declaration_order",
+  "tests/test_feature_help_option_sections.py::test_help_sections_skip_hidden_options"
+]

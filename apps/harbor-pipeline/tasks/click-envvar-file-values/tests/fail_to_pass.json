@@ -1,0 +1,7 @@
+[
+  "tests/test_feature_envvar_file_values.py::test_envvar_file_is_opt_in",
+  "tests/test_feature_envvar_file_values.py::test_envvar_file_precedence_rules",
+  "tests/test_feature_envvar_file_values.py::test_envvar_file_reads_secret_and_strips_one_newline",
+  "tests/test_feature_envvar_file_values.py::test_envvar_file_unreadable_file_is_usage_error",
+  "tests/test_feature_envvar_file_values.py::test_envvar_file_with_multiple_names_and_auto_prefix"
+]
