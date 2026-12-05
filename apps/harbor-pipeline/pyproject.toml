@@ -32,5 +32,7 @@ service = [
     "pydantic-settings>=2.6",
     "aiosqlite>=0.20",
     "psutil>=6.0",
+    "httptools>=0.6",
+    "orjson>=3.10",
 ]
 load-test = ["locust>=2.30"]
