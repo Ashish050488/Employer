@@ -13,7 +13,7 @@ Paths are relative to `apps/harbor-pipeline/`.
 
 | Evidence | Where / command | Status |
 | --- | --- | --- |
-| Automated pipeline, not hand-made tasks | `src/harbor_pipeline/` · `python -m harbor_pipeline run-all` | ✅ code + `run-all` in `cli.py` · ⚠️ all 6 committed tasks come from blueprints; no LLM-generated task yet (no API key was set) |
+| Automated pipeline, not hand-made tasks | `src/harbor_pipeline/` · `python -m harbor_pipeline run-all` | ✅ code + `run-all` in `cli.py` · ⚠️ all 8 committed tasks come from blueprints; no LLM-generated task yet (no API key was set) |
 | Clean setup on Linux/macOS | `bash scripts/setup.sh` / `make setup` | ✅ |
 | One-command end-to-end run | `bash scripts/run-all.sh` / `make run-all` | ✅ |
 | Standardized Docker execution | `Dockerfile`, `.dockerignore`, `scripts/docker-run.sh`, `make docker-run` | ✅ written · 🟡 build and run once on a Linux host with Docker (not built yet: no daemon on the authoring machine) |
@@ -25,23 +25,23 @@ Paths are relative to `apps/harbor-pipeline/`.
 
 | Evidence | Where / command | Status |
 | --- | --- | --- |
-| nop = 0.0 for every task (`harbor run -a nop -k 1 ... --no-delete -y`) | `make validate` → `evidence/evidence.json` (`all_nop_zero`) | ✅ 6/6 tasks, 2 repeats (local-worktree) · 🟡 Docker rerun pending |
-| oracle = 1.0 for every task | same (`all_oracle_one`) | ✅ 6/6 tasks (local-worktree) · 🟡 Docker rerun pending |
+| nop = 0.0 for every task (`harbor run -a nop -k 1 ... --no-delete -y`) | `make validate` → `evidence/evidence.json` (`all_nop_zero`) | ✅ 8/8 tasks, 2 repeats (local-worktree) · 🟡 Docker rerun pending |
+| oracle = 1.0 for every task | same (`all_oracle_one`) | ✅ 8/8 tasks (local-worktree) · 🟡 Docker rerun pending |
 | Reward formula follows the spec (regression gate, share of F2P, null on crash) | `tests/grade.py` in each task · [technical-explanation.md §3](technical-explanation.md#3-accuracy--validation-25) | ✅ |
 | SWE-bench `fail_to_pass.json` / `pass_to_pass.json` | `tasks/*/tests/` | ✅ |
 | F2P fails on base and passes on solution, checked at generation | `task_generator.py` | ✅ |
 | Repeatability (N trials) | `validate --repeat N` | ✅ |
 | Harbor lint | in-process `lint_task` ✅ · `harbor lint tasks/*/` CLI reports `shared-verifier` | 🟡 add `[metadata.harbor.lint] ignore = ["shared-verifier"]` to task.toml, or explain (see [harbor-reference.md](harbor-reference.md#deviations)) |
-| Mutation testing | `make mutate` → `evidence/mutation-report.{json,md}` | ✅ 158/167 mutants killed (0.946) |
-| Test logs, execution metrics | `evidence/runs.jsonl`, `jobs/` (git-ignored, archive one run) | ✅ `runs.jsonl` committed (155 trials, including failed runs) |
+| Mutation testing | `make mutate` → `evidence/mutation-report.{json,md}` | ✅ 199/209 mutants killed (0.952) |
+| Test logs, execution metrics | `evidence/runs.jsonl`, `jobs/` (git-ignored, archive one run) | ✅ `runs.jsonl` committed (256 trials, including failed runs) |
 | Failure cases and manual fixes | [validation-evidence.md](validation-evidence.md#failure-cases-and-manual-fixes) | 🟡 fill the placeholders from real runs |
 
 ### 3. Meaningful Variation (20%)
 
 | Evidence | Where | Status |
 | --- | --- | --- |
-| **5 distinct tasks** from one repo (spec requirement) | `tasks/` | ✅ 6 tasks in 6 categories: types, parsing, routing, formatting, termui, environment |
-| Differ in behaviour, rules and interactions | [technical-explanation.md §4.1](technical-explanation.md#41-category-spread) | ✅ for 3 · 🟡 extend the table to 5 |
+| **5 distinct tasks** from one repo (spec requirement) | `tasks/` | ✅ 8 tasks in 8 categories: types, parsing, routing, formatting, termui, environment, testing, context |
+| Differ in behaviour, rules and interactions | [technical-explanation.md §4.1](technical-explanation.md#41-category-spread) | ✅ table covers all 8 |
 | Automated novelty guard (exports, commits, Jaccard 0.55 / 0.70) | `novelty.py` | ✅ |
 | Category spread | `task.toml` `[metadata].category` | ✅ 3 categories |
 
@@ -70,7 +70,7 @@ Paths are relative to `apps/harbor-pipeline/`.
 | Spec item | Satisfied by | Status |
 | --- | --- | --- |
 | Runnable source code in a **clean repository** with setup and run instructions | `README.md`; extract with [standalone-repository.md](standalone-repository.md) | 🟡 do the `git subtree split` and push the standalone repo |
-| Sample outputs: task packages tagged to the starting commit | `tasks/*/task.toml` → `[metadata] base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"`, `release_tag = "8.5.1"` | ✅ 6 task packages |
+| Sample outputs: task packages tagged to the starting commit | `tasks/*/task.toml` → `[metadata] base_commit = "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1"`, `release_tag = "8.5.1"` | ✅ 8 task packages |
 | Validation evidence: logs, metrics, failure cases, manual fixes, mutation testing | `evidence/`, [validation-evidence.md](validation-evidence.md) | ✅ failure cases and fixes documented · 🟡 Docker rerun pending |
 | Technical explanation: design decisions, assumptions, reused components, model choices, variation strategy | [technical-explanation.md](technical-explanation.md) | ✅ |
 | Declaration of all tools and models | [technical-explanation.md §9](technical-explanation.md#9-tools-and-models-used-mandatory-declaration) | ✅ · 🟡 add any other assistant used by the team |

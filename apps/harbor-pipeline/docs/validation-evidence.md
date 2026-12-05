@@ -125,15 +125,17 @@ timings are in `evidence/evidence.md`). Every task uses the **full 2,356-test** 
 
 | Task | Category | Generator | Lint | nop rewards | oracle rewards | Feature tests (oracle) |
 | --- | --- | --- | --- | --- | --- | --- |
-| `click-duration-param-type` | types | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
-| `click-envvar-file-values` | environment | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
-| `click-group-command-aliases` | routing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 3/3 |
+| `click-duration-param-type` | types | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 7/7 |
+| `click-envvar-file-values` | environment | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 6/6 |
+| `click-group-command-aliases` | routing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 4/4 |
 | `click-help-option-sections` | formatting | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
-| `click-mutually-exclusive-options` | parsing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
+| `click-invoke-parameter-source` | context | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 6/6 |
+| `click-mutually-exclusive-options` | parsing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 7/7 |
 | `click-prompt-max-attempts` | termui | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
+| `click-runner-terminal-size` | testing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 |
 
 Source: `evidence/evidence.md`, rebuilt from `evidence/runs.jsonl`. **Docker-mode validation of
-all six tasks still has to be rerun**: the Docker daemon was not available for this run (see
+all eight tasks still has to be rerun**: the Docker daemon was not available for this run (see
 section 3 for the commands).
 
 ---
@@ -152,7 +154,7 @@ kill rate (killed / total). A **surviving** mutant is a behaviour change the tes
 Either the instruction allows that behaviour (then the mutant is equivalent, so document it), or a
 test is missing an assertion (then strengthen the blueprint or test and regenerate).
 
-**Results** (latest `mutate` run, see `evidence/mutation-report.md`): overall kill rate **0.946 (158/167)**.
+**Results** (latest `mutate` run, see `evidence/mutation-report.md`): overall kill rate **0.952 (199/209)** (run `mutate-20261205T194928Z-fceb1f`).
 
 | Task | Mutants | Killed | Survived | Kill rate |
 | --- | --- | --- | --- | --- |
@@ -160,18 +162,23 @@ test is missing an assertion (then strengthen the blueprint or test and regenera
 | `click-envvar-file-values` | 21 | 20 | 1 | 0.952 |
 | `click-group-command-aliases` | 30 | 30 | 0 | 1.0 |
 | `click-help-option-sections` | 12 | 12 | 0 | 1.0 |
-| `click-mutually-exclusive-options` | 32 | 28 | 4 | 0.875 |
+| `click-invoke-parameter-source` | 17 | 16 | 1 | 0.941 |
+| `click-mutually-exclusive-options` | 32 | 29 | 3 | 0.906 |
 | `click-prompt-max-attempts` | 32 | 30 | 2 | 0.9375 |
+| `click-runner-terminal-size` | 25 | 24 | 1 | 0.96 |
 
-By operator: `delete-raise` 10/10, `flip-comparison` 34/34, `negate-condition` 42/42,
-`replace-return` 17/18, `flip-boolean` 21/26. Every surviving mutant is listed with its diff in
+By operator: `delete-raise` 12/13, `flip-comparison` 43/43, `negate-condition` 52/52,
+`replace-return` 22/23, `flip-boolean` 24/28, `revert-hunk` 46/50. Every surviving mutant is listed with its diff in
 `evidence/mutation-report.md`. Most are equivalent mutants: a `__repr__` return value,
-type-only overloads or annotations, and `or`/`and` flips in fallback code that tests cannot
-observe.
+type-only overloads or annotations, `or`/`and` flips in fallback code that tests cannot
+observe, a deleted `raise TypeError` whose fallthrough (calling `None`) raises `TypeError` anyway,
+and a duplicate up-front validation call in `CliRunner.invoke` that `isolation()` repeats.
 
 Mutation testing also improved a task. The mutually-exclusive tests never referred to options
 by their kebab-case name, short flag or secondary flag, so mutants there survived. A test was
-added to the blueprint and the task regenerated, raising its kill rate from 0.656 to 0.875.
+added to the blueprint and the task regenerated, raising its kill rate from 0.656 to 0.875. The
+fairness audit ([task-quality-audit.md](task-quality-audit.md)) added tests for unknown and
+self-references, which raised it to 0.906.
 
 ---
 
@@ -198,9 +205,10 @@ complete.
 | 2 | `click-envvar-file-values` | Novelty guard rejected the feature as already upstream | The `_FILE` marker matched `STDIN_FILENO` in click's source (false positive) | Marker tightened; the rejection stays in `evidence/generation.jsonl` | Marker edited once |
 | 3 | `click-mutually-exclusive-options` | Mutation kill rate 0.656 | Tests did not cover kebab-case names, short flags or secondary flags | Test added to the blueprint (kill rate now 0.875) | Blueprint source edited once |
 | 4 | All tasks | `solve.sh` / `test.sh` checked out with CRLF line endings on Windows | Git `autocrlf` rewrote files on checkout | `.gitattributes` forces LF for the whole pipeline folder; files restored | Repository config, once |
+| 5 | `click-invoke-parameter-source`, `click-mutually-exclusive-options` | Two oracle trials crashed with `git worktree add ... exit status 128` (reward null) in run `validate-20261205T194051Z-8ad8c0` | The factory service on port 8000 started its own `validate` run at the same moment and used the same `.cache/verify-<slug>-<agent>-<n>` worktree paths | Rerun with no concurrent run (`validate-20261205T194739Z-458a84`): 32/32 trials as expected. Both runs stay in `runs.jsonl`. Next step: add the run ID to worktree names or take a cross-process lock | Rerun, no code change |
 
 **LLM generation statistics:** no LLM run has been made for the submitted tasks: no model API
-key was set in the pipeline's environment. All six tasks are `generator_mode = "blueprint"`.
+key was set in the pipeline's environment. All eight tasks are `generator_mode = "blueprint"`.
 The LLM path (schema validation, repair loop, forced test filename) is covered by unit tests
 with a mocked model. `evidence/generation.jsonl` records every generation attempt and novelty
 check.

@@ -1,12 +1,12 @@
 {
-  "run_id": "mutate-20261205T190007Z-bdac3d",
-  "generated_at": "2026-12-05T19:01:35+00:00",
+  "run_id": "mutate-20261205T194928Z-fceb1f",
+  "generated_at": "2026-12-05T19:51:07+00:00",
   "base_commit": "cf19179e8e2fd54c601378cec9e0d21bb12b6fb1",
   "max_mutants_per_task": 40,
   "full_grade": false,
-  "total_mutants": 167,
-  "total_killed": 158,
-  "overall_kill_rate": 0.9461,
+  "total_mutants": 209,
+  "total_killed": 199,
+  "overall_kill_rate": 0.9522,
   "tasks": [
     {
       "slug": "click-duration-param-type",
@@ -53,10 +53,10 @@
           "status": "survived",
           "killed_by": null,
           "reward": 1.0,
-          "feature_passed": 5,
-          "feature_total": 5,
+          "feature_passed": 7,
+          "feature_total": 7,
           "regression_passed": true,
-          "duration_seconds": 12.073
+          "duration_seconds": 11.845
         },
         {
           "mutant_id": "flip-boolean:src/click/types.py:601:800a7384",
@@ -67,10 +67,10 @@
           "status": "survived",
           "killed_by": null,
           "reward": 1.0,
-          "feature_passed": 5,
-          "feature_total": 5,
+          "feature_passed": 7,
+          "feature_total": 7,
           "regression_passed": true,
-          "duration_seconds": 9.414
+          "duration_seconds": 11.059
         }
       ]
     },
@@ -119,10 +119,10 @@
           "status": "survived",
           "killed_by": null,
           "reward": 1.0,
-          "feature_passed": 5,
-          "feature_total": 5,
+          "feature_passed": 6,
+          "feature_total": 6,
           "regression_passed": true,
-          "duration_seconds": 12.335
+          "duration_seconds": 11.844
         }
       ]
     },
@@ -197,14 +197,66 @@
       "survivors": []
     },
     {
+      "slug": "click-invoke-parameter-source",
+      "category": "context",
+      "task_dir": "tasks/click-invoke-parameter-source",
+      "total_mutants": 17,
+      "killed": 16,
+      "survived": 1,
+      "invalid": 0,
+      "kill_rate": 0.9412,
+      "by_operator": {
+        "revert-hunk": {
+          "total": 3,
+          "killed": 3
+        },
+        "negate-condition": {
+          "total": 5,
+          "killed": 5
+        },
+        "replace-return": {
+          "total": 3,
+          "killed": 3
+        },
+        "flip-comparison": {
+          "total": 4,
+          "killed": 4
+        },
+        "delete-raise": {
+          "total": 1,
+          "killed": 0
+        },
+        "flip-boolean": {
+          "total": 1,
+          "killed": 1
+        }
+      },
+      "survivors": [
+        {
+          "mutant_id": "delete-raise:src/click/core.py:901:ab225772",
+          "operator": "delete-raise",
+          "description": "raise TypeError(\n                \"The given command does not -> pass",
+          "file_path": "src/click/core.py",
+          "line": 901,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 6,
+          "feature_total": 6,
+          "regression_passed": true,
+          "duration_seconds": 12.961
+        }
+      ]
+    },
+    {
       "slug": "click-mutually-exclusive-options",
       "category": "parsing",
       "task_dir": "tasks/click-mutually-exclusive-options",
       "total_mutants": 32,
-      "killed": 28,
-      "survived": 4,
+      "killed": 29,
+      "survived": 3,
       "invalid": 0,
-      "kill_rate": 0.875,
+      "kill_rate": 0.9062,
       "by_operator": {
         "revert-hunk": {
           "total": 5,
@@ -224,7 +276,7 @@
         },
         "flip-boolean": {
           "total": 5,
-          "killed": 2
+          "killed": 3
         },
         "delete-raise": {
           "total": 1,
@@ -241,10 +293,10 @@
           "status": "survived",
           "killed_by": null,
           "reward": 1.0,
-          "feature_passed": 5,
-          "feature_total": 5,
+          "feature_passed": 7,
+          "feature_total": 7,
           "regression_passed": true,
-          "duration_seconds": 11.922
+          "duration_seconds": 12.898
         },
         {
           "mutant_id": "flip-boolean:src/click/core.py:1428:54d0adc2",
@@ -255,10 +307,10 @@
           "status": "survived",
           "killed_by": null,
           "reward": 1.0,
-          "feature_passed": 5,
-          "feature_total": 5,
+          "feature_passed": 7,
+          "feature_total": 7,
           "regression_passed": true,
-          "duration_seconds": 9.477
+          "duration_seconds": 9.111
         },
         {
           "mutant_id": "flip-boolean:src/click/core.py:1424:da42e5eb",
@@ -269,24 +321,10 @@
           "status": "survived",
           "killed_by": null,
           "reward": 1.0,
-          "feature_passed": 5,
-          "feature_total": 5,
+          "feature_passed": 7,
+          "feature_total": 7,
           "regression_passed": true,
-          "duration_seconds": 8.503
-        },
-        {
-          "mutant_id": "flip-boolean:src/click/core.py:1435:12ec0bee",
-          "operator": "flip-boolean",
-          "description": "or -> and",
-          "file_path": "src/click/core.py",
-          "line": 1435,
-          "status": "survived",
-          "killed_by": null,
-          "reward": 1.0,
-          "feature_passed": 5,
-          "feature_total": 5,
-          "regression_passed": true,
-          "duration_seconds": 8.544
+          "duration_seconds": 8.977
         }
       ]
     },
@@ -338,7 +376,7 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 10.423
+          "duration_seconds": 12.212
         },
         {
           "mutant_id": "revert-hunk:src/click/termui.py:2",
@@ -352,7 +390,59 @@
           "feature_passed": 5,
           "feature_total": 5,
           "regression_passed": true,
-          "duration_seconds": 9.727
+          "duration_seconds": 13.123
+        }
+      ]
+    },
+    {
+      "slug": "click-runner-terminal-size",
+      "category": "testing",
+      "task_dir": "tasks/click-runner-terminal-size",
+      "total_mutants": 25,
+      "killed": 24,
+      "survived": 1,
+      "invalid": 0,
+      "kill_rate": 0.96,
+      "by_operator": {
+        "revert-hunk": {
+          "total": 10,
+          "killed": 9
+        },
+        "negate-condition": {
+          "total": 5,
+          "killed": 5
+        },
+        "replace-return": {
+          "total": 2,
+          "killed": 2
+        },
+        "flip-comparison": {
+          "total": 5,
+          "killed": 5
+        },
+        "delete-raise": {
+          "total": 2,
+          "killed": 2
+        },
+        "flip-boolean": {
+          "total": 1,
+          "killed": 1
+        }
+      },
+      "survivors": [
+        {
+          "mutant_id": "revert-hunk:src/click/testing.py:8",
+          "operator": "revert-hunk",
+          "description": "Drop hunk 9/10 of src/click/testing.py",
+          "file_path": "src/click/testing.py",
+          "line": 690,
+          "status": "survived",
+          "killed_by": null,
+          "reward": 1.0,
+          "feature_passed": 5,
+          "feature_total": 5,
+          "regression_passed": true,
+          "duration_seconds": 14.27
         }
       ]
     }

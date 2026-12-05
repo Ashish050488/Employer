@@ -183,10 +183,10 @@ be fixed in the blueprint or flagged for an LLM task. See
 
 ### Current evidence
 
-`evidence/evidence.md` records 6/6 tasks lint-clean, with nop = `0.0, 0.0` and oracle =
+`evidence/evidence.md` records 8/8 tasks lint-clean, with nop = `0.0, 0.0` and oracle =
 `1.0, 1.0` for each, against the full 2,356-test regression list (local-worktree mode, 2 repeats).
-Mutation testing kills 158 of 167 mutants (0.946). An earlier Docker Harbor run of the first 3
-tasks gave the same rewards. Docker validation of all six still has to be rerun. Regenerate it with `make validate`. Every new run is
+Mutation testing kills 199 of 209 mutants (0.952). An earlier Docker Harbor run of the first 3
+tasks gave the same rewards. Docker validation of all eight still has to be rerun. Regenerate it with `make validate`. Every new run is
 also appended to `evidence/runs.jsonl`.
 
 ---
@@ -199,14 +199,20 @@ Variation is enforced at three levels.
 ### 4.1 Category spread
 
 Every task has a `category` from a fixed list: `types`, `parsing`, `routing`, `formatting`, `termui`,
-`testing`. The LLM prompt must choose one, and the prompt lists the slugs already generated so the
-model moves elsewhere. The committed samples cover three different click subsystems:
+`testing`, `environment`, `completion`, `context`. The LLM prompt must choose one, and the prompt lists
+the slugs already generated so the model moves elsewhere. The committed samples cover eight
+different click subsystems, one task per category:
 
 | Task | Category | Subsystem touched | Behaviour added |
 | --- | --- | --- | --- |
 | `click-duration-param-type` | types | `types.py`, `__init__.py` | New `ParamType` that parses `1h30m`-style strings into `timedelta`, with bounds, sign rules, info dict, shell completion |
 | `click-mutually-exclusive-options` | parsing | `core.py` (`Option`, `Command.parse_args`) | Cross-parameter constraint driven by `ParameterSource` (CLI, env and prompt count; default and default_map do not). Raises `UsageError` |
-| `click-group-command-aliases` | routing | `core.py`, `decorators.py` (`Group`) | Alias registry with conflict detection. Resolves to the canonical name in `ctx.invoked_subcommand`. Help lists canonical names only |
+| `click-group-command-aliases` | routing | `core.py`, `decorators.py` (`Group`) | Alias registry with atomic conflict detection. Resolves to the canonical name in `ctx.invoked_subcommand`. Help lists canonical names only |
+| `click-help-option-sections` | formatting | `core.py` (`Command.format_options`) | Options grouped into named `--help` sections after `Options:`, in declaration order, hidden options skipped |
+| `click-prompt-max-attempts` | termui | `termui.py`, `core.py` | `max_attempts` for `prompt`/`confirm` and `prompt_max_attempts` for options. Aborts after N invalid answers |
+| `click-envvar-file-values` | environment | `core.py` (`Option.resolve_envvar_value`) | Opt-in `<NAME>_FILE` secret files with candidate order, newline stripping and readable errors |
+| `click-runner-terminal-size` | testing | `testing.py` (`CliRunner`) | Runner-level `(columns, lines)` that patches `shutil.get_terminal_size`, `COLUMNS`/`LINES` and help width, then restores them |
+| `click-invoke-parameter-source` | context | `core.py` (`ParameterSource`, `Context.invoke/forward`) | New `ParameterSource.INVOKE`. Programmatic invocation records `INVOKE`, `DEFAULT_MAP`, `DEFAULT` or the forwarded source |
 
 These differ in **behaviour** (value conversion, cross-option validation, command dispatch),
 **rules** (unit grammar and bounds; source-aware conflict semantics; namespace collisions), and
@@ -232,7 +238,7 @@ would share the same vocabulary.
 
 The automated guard only sees the base commit. [upstream-novelty-check.md](upstream-novelty-check.md)
 records a manual check of click's `main` branch and changelog (`CHANGES.md`, latest release 8.5.1,
-8.6.0 unreleased) for the three sample features. None exists upstream. Aliases and mutually
+8.6.0 unreleased) for the sample features. None exists upstream. Aliases and mutually
 exclusive options were explicitly declined by maintainers (pallets/click #1346, #2342). That
 document also lists further feature ideas, each tied to an open click issue and a different
 subsystem.
