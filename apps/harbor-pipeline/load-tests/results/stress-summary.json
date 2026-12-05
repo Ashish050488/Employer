@@ -1,0 +1,206 @@
+[
+  {
+    "label": "stress",
+    "users": 1000,
+    "durationSeconds": 120,
+    "peakRssMegabytes": 181.1,
+    "peakServerCpuPercent": 72.5,
+    "averageServerCpuPercent": 35.6,
+    "peakEventStreams": 80,
+    "gracefulShutdownSeconds": 0.21,
+    "endpoints": [
+      {
+        "name": "GET /evidence/summary",
+        "requests": 2744,
+        "failures": 0,
+        "p50": "2",
+        "p95": "6",
+        "p99": "16",
+        "max": "50.962400000571506",
+        "requestsPerSecond": 22.0
+      },
+      {
+        "name": "GET /health",
+        "requests": 1891,
+        "failures": 0,
+        "p50": "2",
+        "p95": "7",
+        "p99": "16",
+        "max": "55.0825000000259",
+        "requestsPerSecond": 15.2
+      },
+      {
+        "name": "GET /runs (list)",
+        "requests": 1100,
+        "failures": 0,
+        "p50": "7",
+        "p95": "35",
+        "p99": "50",
+        "max": "76.95630000034726",
+        "requestsPerSecond": 8.8
+      },
+      {
+        "name": "GET /runs/[id]/events (SSE connect)",
+        "requests": 223,
+        "failures": 0,
+        "p50": "2",
+        "p95": "15",
+        "p99": "25",
+        "max": "36.98510000049282",
+        "requestsPerSecond": 1.8
+      },
+      {
+        "name": "GET /tasks (list)",
+        "requests": 53978,
+        "failures": 0,
+        "p50": "2",
+        "p95": "6",
+        "p99": "21",
+        "max": "183.07420000019192",
+        "requestsPerSecond": 433.0
+      },
+      {
+        "name": "GET /tasks/[slug]",
+        "requests": 11057,
+        "failures": 0,
+        "p50": "2",
+        "p95": "6",
+        "p99": "54",
+        "max": "123.09780000032333",
+        "requestsPerSecond": 88.7
+      },
+      {
+        "name": "GET /tasks/[slug]/files/[kind]",
+        "requests": 22226,
+        "failures": 0,
+        "p50": "2",
+        "p95": "6",
+        "p99": "11",
+        "max": "66.06990000000224",
+        "requestsPerSecond": 178.3
+      },
+      {
+        "name": "POST /runs",
+        "requests": 636,
+        "failures": 0,
+        "p50": "2",
+        "p95": "8",
+        "p99": "21",
+        "max": "43.12019999997574",
+        "requestsPerSecond": 5.1
+      },
+      {
+        "name": "Aggregated",
+        "requests": 93855,
+        "failures": 0,
+        "p50": "2",
+        "p95": "6",
+        "p99": "21",
+        "max": "183.07420000019192",
+        "requestsPerSecond": 752.9
+      }
+    ]
+  },
+  {
+    "label": "stress",
+    "users": 2000,
+    "durationSeconds": 120,
+    "peakRssMegabytes": 259.2,
+    "peakServerCpuPercent": 97.1,
+    "averageServerCpuPercent": 63.3,
+    "peakEventStreams": 160,
+    "gracefulShutdownSeconds": 0.23,
+    "endpoints": [
+      {
+        "name": "GET /evidence/summary",
+        "requests": 5078,
+        "failures": 0,
+        "p50": "3",
+        "p95": "15",
+        "p99": "28",
+        "max": "226.4447999996264",
+        "requestsPerSecond": 40.7
+      },
+      {
+        "name": "GET /health",
+        "requests": 3322,
+        "failures": 0,
+        "p50": "3",
+        "p95": "13",
+        "p99": "28",
+        "max": "53.056899999319285",
+        "requestsPerSecond": 26.6
+      },
+      {
+        "name": "GET /runs (list)",
+        "requests": 2020,
+        "failures": 0,
+        "p50": "13",
+        "p95": "52",
+        "p99": "99",
+        "max": "143.75480000035168",
+        "requestsPerSecond": 16.2
+      },
+      {
+        "name": "GET /runs/[id]/events (SSE connect)",
+        "requests": 389,
+        "failures": 0,
+        "p50": "5",
+        "p95": "24",
+        "p99": "38",
+        "max": "47.67179999998916",
+        "requestsPerSecond": 3.1
+      },
+      {
+        "name": "GET /tasks (list)",
+        "requests": 97899,
+        "failures": 0,
+        "p50": "3",
+        "p95": "14",
+        "p99": "37",
+        "max": "224.63280000010855",
+        "requestsPerSecond": 783.7
+      },
+      {
+        "name": "GET /tasks/[slug]",
+        "requests": 20105,
+        "failures": 0,
+        "p50": "3",
+        "p95": "15",
+        "p99": "66",
+        "max": "264.3105999995896",
+        "requestsPerSecond": 160.9
+      },
+      {
+        "name": "GET /tasks/[slug]/files/[kind]",
+        "requests": 40336,
+        "failures": 0,
+        "p50": "3",
+        "p95": "12",
+        "p99": "23",
+        "max": "225.13999999955558",
+        "requestsPerSecond": 322.9
+      },
+      {
+        "name": "POST /runs",
+        "requests": 1162,
+        "failures": 0,
+        "p50": "3",
+        "p95": "16",
+        "p99": "29",
+        "max": "118.20910000005824",
+        "requestsPerSecond": 9.3
+      },
+      {
+        "name": "Aggregated",
+        "requests": 170311,
+        "failures": 0,
+        "p50": "3",
+        "p95": "14",
+        "p99": "38",
+        "max": "264.3105999995896",
+        "requestsPerSecond": 1363.4
+      }
+    ]
+  }
+]
