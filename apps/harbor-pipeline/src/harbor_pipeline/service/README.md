@@ -10,7 +10,7 @@ Server-Sent Events.
 # from apps/harbor-pipeline, with the venv that has harbor 0.25.0
 pip install -r requirements.txt            # adds aiosqlite, psutil, locust
 export FACTORY_API_TOKEN=change-me         # PowerShell: $env:FACTORY_API_TOKEN="change-me"
-PYTHONPATH=src python -m harbor_pipeline.service   # uvicorn on 0.0.0.0:8000, docs at /docs
+PYTHONPATH=src python -m harbor_pipeline.service   # uvicorn on 127.0.0.1:8000, docs at /docs
 ```
 
 Development without the real pipeline (no click clone, no Docker):
@@ -29,7 +29,8 @@ Tests: `python -m pytest tests/service -q`. Load tests: see `load-tests/results/
 FACTORY_API_TOKEN=change-me
 # Comma-separated allowed browser origins.
 FACTORY_CORS_ORIGINS=http://localhost:3001
-FACTORY_HOST=0.0.0.0
+# Loopback by default. Bind 0.0.0.0 only behind a firewall/proxy and with FACTORY_API_TOKEN set.
+FACTORY_HOST=127.0.0.1
 FACTORY_PORT=8000
 # Runtime data: SQLite database (factory.db, WAL) and per-run JSONL logs (runs/<runId>.jsonl).
 FACTORY_DATA_DIRECTORY=service-data
@@ -125,4 +126,10 @@ Run failure codes in `resultSummary.errorCode`: `STEP_FAILED`, `RUN_TIMED_OUT`, 
 - Auth is a single shared bearer token; there are no per-user identities or quotas beyond per-IP
   rate limiting. Behind a reverse proxy, run uvicorn with `--proxy-headers` semantics or put rate
   limiting at the proxy, because the limiter keys on the socket peer address.
+- The web dashboard never ships this token to browsers: its `/api/factory/*` route handlers add it
+  on the Next.js server from `FACTORY_API_TOKEN` (no `NEXT_PUBLIC_` prefix). Every proxied write
+  therefore comes from the Next server's address and shares one rate-limit bucket, and anyone who
+  can reach the dashboard can start runs, so put the dashboard behind its own access control.
+- Every response carries `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and a
+  `frame-ancestors 'none'` CSP; uvicorn's `server` banner is off.
 - `mutate` (and therefore `run-all`) requires the pipeline CLI to provide the `mutate` subcommand.

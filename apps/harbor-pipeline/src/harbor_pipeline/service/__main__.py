@@ -38,6 +38,8 @@ def main() -> None:
         log_config=None,
         access_log=False,
         proxy_headers=False,
+        # No `server: uvicorn` banner on responses.
+        server_header=False,
         timeout_graceful_shutdown=int(settings.graceful_shutdown_timeout_seconds),
         backlog=4096,
         timeout_keep_alive=30,

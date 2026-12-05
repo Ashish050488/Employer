@@ -12,6 +12,7 @@ from starlette.middleware.gzip import DEFAULT_EXCLUDED_CONTENT_TYPES, GZipMiddle
 from .. import __version__
 from .envelope import install_error_handlers
 from .request_context_middleware import RequestContextMiddleware
+from .security_headers_middleware import SecurityHeadersMiddleware
 from .routes import health_routes, run_event_routes, run_routes, task_routes
 from .service_container import ServiceContainer, build_service_container
 from .settings import ServiceSettings
@@ -70,6 +71,7 @@ def create_application(settings: ServiceSettings | None = None) -> FastAPI:
         expose_headers=["ETag", "Retry-After", "X-Request-ID", "Location"],
         max_age=600,
     )
+    application.add_middleware(SecurityHeadersMiddleware)
     application.add_middleware(RequestContextMiddleware, should_log_requests=service_settings.should_log_requests)
     return application
 

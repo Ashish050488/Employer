@@ -32,7 +32,7 @@ def write_task_folder(tasks_directory: Path, slug: str, category: str, created_o
     for subdirectory in ("environment", "solution", "tests"):
         (task_directory / subdirectory).mkdir(parents=True, exist_ok=True)
     (task_directory / "task.toml").write_text(
-        f'schema_version = "1.4"\n[task]\nname = "jobmesh/{slug}"\ndescription = "Description of {slug}"\n'
+        f'schema_version = "1.4"\n[task]\nname = "task-factory/{slug}"\ndescription = "Description of {slug}"\n'
         f'[metadata]\nbase_commit = "abc123"\nrelease_tag = "8.5.1"\ncategory = "{category}"\n'
         f'difficulty = "medium"\ngenerator_mode = "blueprint"\ntags = ["click", "{category}"]\n',
         encoding="utf-8",

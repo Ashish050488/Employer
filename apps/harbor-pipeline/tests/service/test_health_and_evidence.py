@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import pytest
 
+from harbor_pipeline.service import __main__ as service_main
+from harbor_pipeline.service.settings import ServiceSettings
+
 pytestmark = pytest.mark.anyio
 
 
@@ -44,3 +47,27 @@ async def test_openapi_docs_are_served(client) -> None:
     assert (await client.get("/docs")).status_code == 200
     schema = (await client.get("/openapi.json")).json()
     assert "/api/v1/runs/{runId}/events" in schema["paths"]
+
+
+async def test_responses_carry_security_headers(client) -> None:
+    for path in ("/api/v1/health", "/api/v1/does-not-exist", "/docs"):
+        response = await client.get(path)
+        assert response.headers["x-content-type-options"] == "nosniff"
+        assert response.headers["x-frame-options"] == "DENY"
+        assert response.headers["referrer-policy"] == "no-referrer"
+        assert response.headers["content-security-policy"] == "frame-ancestors 'none'"
+        assert "server" not in response.headers
+
+
+def test_service_binds_loopback_by_default(monkeypatch) -> None:
+    monkeypatch.delenv("FACTORY_HOST", raising=False)
+    assert ServiceSettings().host == "127.0.0.1"
+
+
+def test_server_runs_without_banner_or_proxy_headers(monkeypatch, tmp_path) -> None:
+    captured_configs = []
+    monkeypatch.setenv("FACTORY_DATA_DIRECTORY", str(tmp_path / "service-data"))
+    monkeypatch.setattr(service_main.TaskFactoryServer, "run", lambda server: captured_configs.append(server.config))
+    service_main.main()
+    assert captured_configs[0].server_header is False
+    assert captured_configs[0].proxy_headers is False

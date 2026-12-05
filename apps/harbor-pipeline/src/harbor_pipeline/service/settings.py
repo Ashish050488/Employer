@@ -22,7 +22,8 @@ class ServiceSettings(BaseSettings):
 
     api_token: str | None = None
     cors_origins: str = "http://localhost:3001"
-    host: str = "0.0.0.0"
+    # Loopback by default: set FACTORY_HOST=0.0.0.0 (with FACTORY_API_TOKEN) to accept remote clients.
+    host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
 
     data_directory: Path = PIPELINE_ROOT / "service-data"
