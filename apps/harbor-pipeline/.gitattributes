@@ -1,0 +1,6 @@
+# Task packages run inside Linux containers. CRLF line endings break bash
+# scripts (`solve.sh`, `test.sh`) and make `git apply` reject solution patches.
+* text=auto eol=lf
+*.patch -text
+*.png binary
+*.zip binary
