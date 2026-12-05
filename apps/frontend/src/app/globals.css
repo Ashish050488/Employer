@@ -7,32 +7,10 @@
 @import "../styles/home.css";
 @import "../styles/home-controls.css";
 @import "../styles/home-nav.css";
-@import "../styles/home-hero.css";
-@import "../styles/home-spine.css";
-@import "../styles/home-sections.css";
 @import "../styles/home-motion.css";
-@import "../styles/hire.css";
-@import "../styles/landing-pages.css";
 @import "../styles/harbor.css";
 @import "../styles/factory.css";
 @import "../styles/factory-parts.css";
-@import "../styles/apply.css";
-@import "../styles/careers.css";
-@import "../styles/quick-archive.css";
-@import "../styles/jobs-table.css";
-@import "../styles/leetcode.css";
-@import "../styles/github.css";
-@import "../styles/discover.css";
-@import "../styles/public-profile.css";
-@import "../styles/board.css";
-@import "../styles/jobs-board.css";
-@import "../styles/blog.css";
-@import "../styles/workspace.css";
-@import "../styles/today.css";
-@import "../styles/profile-editor.css";
-@import "../styles/profile.css";
-@import "../styles/seeker-mobile.css";
-@import "../styles/auth.css";
 
 /* Tailwind v4 CSS-first tokens (R7). Mapped from frontend/src/theme/tokens.ts +
    themes.ts. Colors reference the runtime CSS vars in theme-tokens.css so both

@@ -9,8 +9,7 @@
 
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import LandingFooter from '@/components/landing/LandingFooter';
-import LandingNav from '@/components/landing/LandingNav';
+import HarborNav from '@/components/harbor/HarborNav';
 import HarborHero from '@/components/harbor/HarborHero';
 import HarborPipelineFlow from '@/components/harbor/HarborPipelineFlow';
 import HarborTaskSection from '@/components/harbor/HarborTaskSection';
@@ -32,7 +31,7 @@ export default async function HarborPage() {
     <div className="hm-root harbor-page min-h-screen bg-[#09090B] text-zinc-100">
       <div className="harbor-ambient" aria-hidden />
       <div className="harbor-glow" aria-hidden />
-      <LandingNav />
+      <HarborNav />
       <main className="mx-auto w-full max-w-6xl px-6 pt-32 pb-24">
         <HarborHero evidence={evidence} />
         <HarborPipelineFlow evidence={evidence} />
@@ -40,7 +39,6 @@ export default async function HarborPage() {
           <HarborTaskSection evidence={evidence} mutationReport={mutationReport} />
         </Suspense>
       </main>
-      <LandingFooter />
     </div>
   );
 }

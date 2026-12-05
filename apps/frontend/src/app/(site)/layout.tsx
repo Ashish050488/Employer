@@ -1,6 +1,6 @@
 // FILE: src/app/(site)/layout.tsx
-// Public marketing + legal pages. No session, no app shell: the homepage brings
-// its own landing chrome and the legal pages are plain documents.
+// Public pages outside the factory app shell (/harbor). Each page brings its
+// own chrome and its own <main>.
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
-  return <main>{children}</main>;
+  return children;
 }

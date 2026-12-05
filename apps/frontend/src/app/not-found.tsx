@@ -1,6 +1,5 @@
 // FILE: src/app/not-found.tsx
-// Replaces the Vite app's `<Route path="*" element={<Navigate to="/">} />`. In App
-// Router a not-found renders this instead of redirecting. noindex (D_impl_6).
+// Site-wide 404. noindex.
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
@@ -17,8 +16,8 @@ export default function NotFound() {
       <p style={{ color: 'var(--ink-muted)', marginBottom: 24 }}>
         The page you’re looking for doesn’t exist or has moved.
       </p>
-      <Link href="/" className="an-solid" style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 8, background: 'var(--ink)', color: 'var(--paper)', textDecoration: 'none', fontSize: 14, fontWeight: 500 }}>
-        Back to JobMesh
+      <Link href="/factory" style={{ display: 'inline-block', padding: '10px 18px', borderRadius: 8, background: 'var(--ink)', color: 'var(--paper)', textDecoration: 'none', fontSize: 14, fontWeight: 500 }}>
+        Back to Task Factory
       </Link>
     </main>
   );

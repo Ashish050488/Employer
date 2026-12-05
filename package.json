@@ -1,5 +1,5 @@
 {
-  "name": "jobmesh",
+  "name": "task-factory",
   "version": "0.0.0",
   "private": true,
   "packageManager": "pnpm@10.12.1",
@@ -10,8 +10,6 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "dev:frontend": "turbo run dev --filter=frontend",
-    "dev:backend": "turbo run dev --filter=backend",
-    "test:backend": "turbo run test --filter=backend",
     "test:frontend": "turbo run test --filter=frontend"
   },
   "devDependencies": {
