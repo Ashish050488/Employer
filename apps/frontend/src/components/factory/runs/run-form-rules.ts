@@ -4,7 +4,8 @@
 import type { FactoryCreateRunRequest, FactoryGenerationMode, FactoryRunKind } from '@/types/factory';
 
 export const COUNT_MINIMUM = 1;
-export const COUNT_MAXIMUM = 50;
+// The service accepts 1-20 (CreateRunRequest.count).
+export const COUNT_MAXIMUM = 20;
 export const REPEAT_MINIMUM = 1;
 export const REPEAT_MAXIMUM = 5;
 

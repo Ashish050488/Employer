@@ -101,3 +101,29 @@ describe('toEvidenceSummary', () => {
     expect(toEvidenceSummary({ executionMode: 'harbor-docker' }).dockerAvailable).toBe(true);
   });
 });
+
+describe('highlightLine docstrings', () => {
+  it('treats a one-line docstring as a single string token', () => {
+    const tokens = highlightLine('    """Used to confirm or provide a value."""', 'python');
+    expect(tokens.filter((token) => token.kind === 'keyword')).toEqual([]);
+    expect(tokens.some((token) => token.kind === 'string' && token.text.startsWith('"""'))).toBe(true);
+  });
+});
+
+describe('factory api mappers', () => {
+  it('maps the service task, detail and run shapes onto the ui types', async () => {
+    const { toTaskSummary, toTaskDetail, toRun } = await import('@/api/factory-api-mappers');
+    expect(toTaskSummary({ slug: 'click-a', category: 'types', difficulty: 'medium', generatorMode: 'blueprint' }).taskSlug).toBe('click-a');
+    const detail = toTaskDetail({
+      slug: 'click-a', passToPass: ['t1', 't2'], passToPassCount: 2356,
+      taskToml: { schema_version: '1.4', metadata: { repo: 'pallets/click', base_commit: 'abc' }, task: { authors: [{ name: 'x' }] } },
+    });
+    expect(detail.passToPass).toEqual({ sample: ['t1', 't2'], count: 2356 });
+    expect(detail.repository).toBe('pallets/click');
+    expect(detail.taskToml).toContain('[metadata]');
+    expect(detail.taskToml).toContain('[[task.authors]]');
+    const run = toRun({ runId: 'run_1', kind: 'validate', status: 'failed', parameters: { repeat: 1 }, progress: { completedSteps: 0, totalSteps: 1 }, resultSummary: { errorCode: 'STEP_FAILED' } });
+    expect(run.repeat).toBe(1);
+    expect(run.errorMessage).toBe('step failed');
+  });
+});

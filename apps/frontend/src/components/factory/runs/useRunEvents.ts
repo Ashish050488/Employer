@@ -80,9 +80,11 @@ export function useRunEvents(runId: string, isEnabled: boolean) {
       source.addEventListener('status', (event) => {
         remember(event as MessageEvent);
         const data = (event as MessageEvent).data as string;
-        const parsed = parseJson(data) as { status?: FactoryRunStatus } | null;
+        // The service sends the full run summary; a bare status string is accepted too.
+        const parsed = parseJson(data) as { status?: FactoryRunStatus; progress?: FactoryRunProgress } | null;
         const nextStatus = (parsed?.status ?? data.trim()) as FactoryRunStatus;
         setStatus(nextStatus);
+        if (parsed?.progress && typeof parsed.progress.completedSteps === 'number') setProgress(parsed.progress);
         if (TERMINAL_STATUSES.includes(nextStatus)) {
           source?.close();
           setStreamState('closed');

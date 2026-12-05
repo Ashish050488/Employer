@@ -11,6 +11,7 @@ import type {
   FactoryCreateRunRequest, FactoryEnvelope, FactoryEvidenceSummary, FactoryFileKind, FactoryHealth,
   FactoryMeta, FactoryRun, FactoryRunStatus, FactoryTaskDetail, FactoryTaskSummary,
 } from '@/types/factory';
+import { toRun, toTaskDetail, toTaskSummary } from './factory-api-mappers';
 
 const DEFAULT_FACTORY_API_URL = 'http://localhost:8000';
 /** Same-origin route handlers that proxy write calls (see src/app/api/factory/). */
@@ -25,6 +26,8 @@ export class FactoryApiError extends Error {
   readonly status: number;
   readonly code?: string;
   readonly retryAfterSeconds?: number;
+  /** 409 DUPLICATE_RUN / IDEMPOTENCY_KEY_REUSED carry the existing run's id. */
+  existingRunId?: string;
   constructor(message: string, status: number, code?: string, retryAfterSeconds?: number) {
     super(message);
     this.name = 'FactoryApiError';
@@ -72,16 +75,26 @@ async function send(url: string, options: RequestOptions, accept: string): Promi
 async function toApiError(response: Response): Promise<FactoryApiError> {
   let message = `Request failed with status ${response.status}.`;
   let code: string | undefined;
+  let existingRunId: string | undefined;
   try {
-    const envelope = (await response.json()) as FactoryEnvelope<unknown>;
+    const envelope = (await response.json()) as FactoryEnvelope<unknown> & { error?: { details?: unknown } };
     if (envelope?.error?.message) message = envelope.error.message;
     code = envelope?.error?.code;
+    // 422 VALIDATION_FAILED lists each bad field in details[].
+    const details = envelope?.error?.details;
+    if (Array.isArray(details) && details.length > 0) {
+      message = details.map((detail: { field?: string; message?: string }) => [detail.field, detail.message].filter(Boolean).join(': ')).join('; ');
+    }
+    const runId = (envelope?.data as { runId?: unknown } | null)?.runId;
+    if (typeof runId === 'string') existingRunId = runId;
   } catch { /* non-JSON error body */ }
   // The write proxy answers 502 SERVICE_UNREACHABLE when it cannot reach the service.
   if (code === 'SERVICE_UNREACHABLE') return new FactoryApiError(message, 0, 'OFFLINE');
   const retryAfterHeader = Number(response.headers.get('Retry-After'));
   const retryAfterSeconds = Number.isFinite(retryAfterHeader) && retryAfterHeader > 0 ? retryAfterHeader : undefined;
-  return new FactoryApiError(message, response.status, code, retryAfterSeconds);
+  const error = new FactoryApiError(message, response.status, code, retryAfterSeconds);
+  error.existingRunId = existingRunId;
+  return error;
 }
 
 async function requestEnvelope<TData>(path: string, options: RequestOptions = {}, query?: Record<string, string | number | null | undefined>): Promise<{ data: TData; meta: FactoryMeta }> {
@@ -106,12 +119,12 @@ export async function fetchFactoryTasks(
   query: { cursor?: string | null; pageSize?: number; category?: string | null; search?: string | null },
   options: RequestOptions = {},
 ): Promise<CursorPage<FactoryTaskSummary>> {
-  const { data, meta } = await requestEnvelope<FactoryTaskSummary[]>('/tasks', options, query);
-  return { items: data ?? [], nextCursor: meta.nextCursor ?? null, total: meta.total ?? null };
+  const { data, meta } = await requestEnvelope<unknown[]>('/tasks', options, query);
+  return { items: (data ?? []).map(toTaskSummary), nextCursor: meta.nextCursor ?? null, total: meta.total ?? null };
 }
 
 export async function fetchFactoryTask(taskSlug: string, options: RequestOptions = {}): Promise<FactoryTaskDetail> {
-  return (await requestEnvelope<FactoryTaskDetail>(`/tasks/${encodeURIComponent(taskSlug)}`, options)).data;
+  return toTaskDetail((await requestEnvelope<unknown>(`/tasks/${encodeURIComponent(taskSlug)}`, options)).data);
 }
 
 export async function fetchFactoryTaskFile(taskSlug: string, fileKind: FactoryFileKind, options: RequestOptions = {}): Promise<string> {
@@ -128,20 +141,20 @@ export async function fetchFactoryRuns(
   query: { cursor?: string | null; pageSize?: number; status?: FactoryRunStatus | null },
   options: RequestOptions = {},
 ): Promise<CursorPage<FactoryRun>> {
-  const { data, meta } = await requestEnvelope<FactoryRun[]>('/runs', options, query);
-  return { items: data ?? [], nextCursor: meta.nextCursor ?? null, total: meta.total ?? null };
+  const { data, meta } = await requestEnvelope<unknown[]>('/runs', options, query);
+  return { items: (data ?? []).map(toRun), nextCursor: meta.nextCursor ?? null, total: meta.total ?? null };
 }
 
 export async function createFactoryRun(request: FactoryCreateRunRequest, options: RequestOptions = {}): Promise<FactoryRun> {
-  return (await requestEnvelopeAt<FactoryRun>(`${FACTORY_WRITE_BASE_PATH}/runs`, { ...options, method: 'POST', body: request })).data;
+  return toRun((await requestEnvelopeAt<unknown>(`${FACTORY_WRITE_BASE_PATH}/runs`, { ...options, method: 'POST', body: request })).data);
 }
 
 export async function fetchFactoryRun(runId: string, options: RequestOptions = {}): Promise<FactoryRun> {
-  return (await requestEnvelope<FactoryRun>(`/runs/${encodeURIComponent(runId)}`, options)).data;
+  return toRun((await requestEnvelope<unknown>(`/runs/${encodeURIComponent(runId)}`, options)).data);
 }
 
 export async function cancelFactoryRun(runId: string, options: RequestOptions = {}): Promise<FactoryRun> {
-  return (await requestEnvelopeAt<FactoryRun>(`${FACTORY_WRITE_BASE_PATH}/runs/${encodeURIComponent(runId)}/cancel`, { ...options, method: 'POST' })).data;
+  return toRun((await requestEnvelopeAt<unknown>(`${FACTORY_WRITE_BASE_PATH}/runs/${encodeURIComponent(runId)}/cancel`, { ...options, method: 'POST' })).data);
 }
 
 /** SSE stream URL. `lastEventId` resumes after a manual reconnect. */

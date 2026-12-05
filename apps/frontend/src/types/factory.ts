@@ -62,7 +62,7 @@ export type FactoryFileKind = 'solution-patch' | 'feature-tests' | 'task-toml' |
 
 export type FactoryRunKind = 'generate' | 'validate' | 'mutate' | 'run-all';
 export type FactoryRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
-export type FactoryGenerationMode = 'blueprint' | 'llm';
+export type FactoryGenerationMode = 'auto' | 'blueprint' | 'llm';
 
 export interface FactoryRunProgress {
   completedSteps: number;

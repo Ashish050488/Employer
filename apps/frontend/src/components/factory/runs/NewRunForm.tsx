@@ -21,13 +21,18 @@ import {
 import type { RunFormErrors, RunFormValues } from './run-form-rules';
 import { useRetryCountdown } from './useRetryCountdown';
 
-interface SubmitProblem { tone: 'warning' | 'danger'; message: string; showRunsLink?: boolean }
+interface SubmitProblem { tone: 'warning' | 'danger'; message: string; showRunsLink?: boolean; existingRunId?: string }
+
+const GENERATOR_LABELS: Record<FactoryGenerationMode, string> = { auto: 'Auto', blueprint: 'Blueprint', llm: 'LLM' };
 
 function describeError(error: unknown): SubmitProblem {
   if (!(error instanceof FactoryApiError)) return { tone: 'danger', message: 'Something went wrong starting the run.' };
   if (error.isOffline) return { tone: 'danger', message: 'The Task Factory service is offline. Start it, then try again.' };
-  if (error.status === 409) return { tone: 'warning', message: `A matching run is already in progress. ${error.message}`, showRunsLink: true };
-  if (error.status === 429) return { tone: 'warning', message: 'The run queue is full.' };
+  if (error.status === 409) {
+    const message = error.code === 'IDEMPOTENCY_KEY_REUSED' ? 'This request was already submitted.' : 'An identical run is already queued or running.';
+    return { tone: 'warning', message, showRunsLink: true, existingRunId: error.existingRunId };
+  }
+  if (error.status === 429) return { tone: 'warning', message: error.code === 'RATE_LIMITED' ? 'Too many runs started from here.' : 'The run queue is full.' };
   if (error.status === 401 || error.status === 403) return { tone: 'danger', message: 'The service rejected the request. Check FACTORY_API_TOKEN on the dashboard server.' };
   if (error.status === 422 || error.status === 400) return { tone: 'danger', message: error.message };
   return { tone: 'danger', message: error.message };
@@ -36,7 +41,7 @@ function describeError(error: unknown): SubmitProblem {
 export default function NewRunForm() {
   const router = useRouter();
   const { showToast } = useToast();
-  const [values, setValues] = useState<RunFormValues>({ kind: 'generate', count: '3', mode: 'blueprint', repeat: '2' });
+  const [values, setValues] = useState<RunFormValues>({ kind: 'generate', count: '3', mode: 'auto', repeat: '2' });
   const [errors, setErrors] = useState<RunFormErrors>({});
   const [problem, setProblem] = useState<SubmitProblem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,8 +96,8 @@ export default function NewRunForm() {
             <fieldset className="fx-field" style={{ border: 0, padding: 0, margin: 0 }}>
               <legend className="fx-label" style={{ marginBottom: 6 }}>Generator</legend>
               <div className="fx-segmented" role="radiogroup" aria-label="Generator mode">
-                {(['blueprint', 'llm'] as FactoryGenerationMode[]).map((mode) => (
-                  <button key={mode} type="button" role="radio" aria-checked={values.mode === mode} className="fx-segment" onClick={() => update({ mode })}>{mode === 'llm' ? 'LLM' : 'Blueprint'}</button>
+                {(['auto', 'blueprint', 'llm'] as FactoryGenerationMode[]).map((mode) => (
+                  <button key={mode} type="button" role="radio" aria-checked={values.mode === mode} className="fx-segment" onClick={() => update({ mode })}>{GENERATOR_LABELS[mode]}</button>
                 ))}
               </div>
             </fieldset>
@@ -112,7 +117,9 @@ export default function NewRunForm() {
             <span>
               {problem.message}
               {retrySeconds > 0 && <> Retry in <strong className="fx-mono">{retrySeconds}s</strong>.</>}
-              {problem.showRunsLink && <> <Link href="/factory/runs" className="fx-row-link" style={{ textDecoration: 'underline' }}>View runs</Link></>}
+              {problem.showRunsLink && (problem.existingRunId
+                ? <> <Link href={`/factory/runs/${encodeURIComponent(problem.existingRunId)}`} className="fx-row-link" style={{ textDecoration: 'underline' }}>Open that run</Link></>
+                : <> <Link href="/factory/runs" className="fx-row-link" style={{ textDecoration: 'underline' }}>View runs</Link></>)}
             </span>
           </div>
         )}
