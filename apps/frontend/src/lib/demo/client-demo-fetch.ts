@@ -1,6 +1,25 @@
 'use client';
 
+import { API_BASE } from '../api-base';
 import { DEMO_COOKIE_NAME, handleDemoEmployerRequest } from './employer-demo-store';
+
+const EMPLOYER_PATH = '/employer';
+
+/**
+ * Returns the `/employer/...` path and query when `rawUrl` targets the employer
+ * API, or '' otherwise. Matches same-origin `/api/employer` URLs and the
+ * configured API origin (NEXT_PUBLIC_API_URL, e.g. http://localhost:3000/api),
+ * so demo mode works whether or not the frontend calls the backend directly.
+ */
+function extractEmployerPath(rawUrl: string): string {
+  const apiPrefixes = new Set(['/api', `${window.location.origin}/api`, API_BASE]);
+  for (const apiPrefix of apiPrefixes) {
+    if (rawUrl.startsWith(`${apiPrefix}${EMPLOYER_PATH}`)) {
+      return rawUrl.slice(apiPrefix.length);
+    }
+  }
+  return '';
+}
 
 export function isDemoModeClient(): boolean {
   if (typeof document === 'undefined') return false;
@@ -40,12 +59,7 @@ export function installDemoFetchShim(): void {
           ? input.toString()
           : input.url;
 
-    let pathnameAndQuery = '';
-    if (rawUrl.startsWith('/api/employer')) {
-      pathnameAndQuery = rawUrl.slice('/api'.length);
-    } else if (rawUrl.startsWith(window.location.origin + '/api/employer')) {
-      pathnameAndQuery = rawUrl.slice((window.location.origin + '/api').length);
-    }
+    const pathnameAndQuery = extractEmployerPath(rawUrl);
 
     if (!pathnameAndQuery) {
       return originalFetch(input, init);
