@@ -21,7 +21,8 @@ class ServiceSettings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="FACTORY_", extra="ignore", populate_by_name=True)
 
     api_token: str | None = None
-    cors_origins: str = "http://localhost:3001"
+    # localhost and 127.0.0.1 are different browser origins; allow both for the local dashboard.
+    cors_origins: str = "http://localhost:3001,http://127.0.0.1:3001"
     # Loopback by default: set FACTORY_HOST=0.0.0.0 (with FACTORY_API_TOKEN) to accept remote clients.
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)

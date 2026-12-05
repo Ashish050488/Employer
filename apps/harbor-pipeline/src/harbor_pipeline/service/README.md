@@ -28,7 +28,7 @@ Tests: `python -m pytest tests/service -q`. Load tests: see `load-tests/results/
 # Unset = open (development only; a warning is logged at startup).
 FACTORY_API_TOKEN=change-me
 # Comma-separated allowed browser origins.
-FACTORY_CORS_ORIGINS=http://localhost:3001
+FACTORY_CORS_ORIGINS=http://localhost:3001,http://127.0.0.1:3001
 # Loopback by default. Bind 0.0.0.0 only behind a firewall/proxy and with FACTORY_API_TOKEN set.
 FACTORY_HOST=127.0.0.1
 FACTORY_PORT=8000
