@@ -1,0 +1,135 @@
+/* FILE: src/styles/factory.css
+   Task Factory — the product UI's visual system. Calm, dense, neutral: one
+   accent (the app indigo), hairline borders, a 4px spacing grid, three radii,
+   and a compact type scale. Colours come from the app's theme tokens, so
+   light and dark follow data-theme automatically; only the status hues are
+   tuned per theme here. Motion uses the shared tokens in theme-tokens.css. */
+
+/* Tokens live on :root (they alias theme tokens) so portalled overlays such
+   as modals and toasts can use the factory classes too. */
+:root {
+  --fx-bg: var(--paper);
+  --fx-panel: var(--surface);
+  --fx-panel-2: var(--surface-2);
+  --fx-sunken: var(--surface-sunken);
+  --fx-border: var(--border);
+  --fx-border-strong: var(--border-strong);
+  --fx-text: var(--ink);
+  --fx-text-2: var(--ink-muted);
+  --fx-text-3: var(--ink-faint);
+  --fx-accent: var(--accent);
+  --fx-accent-soft: var(--accent-soft);
+  --fx-success: #15803D;
+  --fx-success-soft: rgba(21, 128, 61, 0.1);
+  --fx-danger: #B91C1C;
+  --fx-danger-soft: rgba(185, 28, 28, 0.09);
+  --fx-warning: #B45309;
+  --fx-warning-soft: rgba(180, 83, 9, 0.1);
+  --fx-radius-sm: 6px;
+  --fx-radius-md: 8px;
+  --fx-radius-lg: 12px;
+  --fx-text-xs: 11.5px;
+  --fx-text-sm: 12.5px;
+  --fx-text-base: 13.5px;
+  --fx-text-lg: 15px;
+  --fx-text-xl: 20px;
+  --fx-text-2xl: 26px;
+  --fx-sidebar-width: 232px;
+}
+/* The next/font variables are set on <body>, so the mono stack must be
+   declared there too (a :root declaration would resolve them as undefined). */
+body { --fx-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.factory-root {
+  min-height: 100dvh;
+  background: var(--fx-bg);
+  color: var(--fx-text);
+  font-size: var(--fx-text-base);
+  line-height: 1.5;
+  font-family: var(--font-dm-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+:root[data-theme='dark'] {
+  --fx-success: #4ADE80;
+  --fx-success-soft: rgba(74, 222, 128, 0.1);
+  --fx-danger: #F87171;
+  --fx-danger-soft: rgba(248, 113, 113, 0.1);
+  --fx-warning: #FBBF24;
+  --fx-warning-soft: rgba(251, 191, 36, 0.1);
+}
+
+.fx-mono { font-family: var(--fx-mono); font-variant-numeric: tabular-nums; }
+.fx-muted { color: var(--fx-text-2); }
+.fx-faint { color: var(--fx-text-3); }
+.fx-eyebrow { font-family: var(--fx-mono); font-size: var(--fx-text-xs); letter-spacing: 0.08em; text-transform: uppercase; color: var(--fx-text-3); }
+
+/* ── Shell ────────────────────────────────────────────────────────────── */
+.fx-shell { display: grid; grid-template-columns: var(--fx-sidebar-width) minmax(0, 1fr); min-height: 100dvh; }
+.fx-sidebar {
+  position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; gap: 4px;
+  padding: 14px 10px; border-right: 1px solid var(--fx-border); background: var(--fx-panel);
+}
+.fx-brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; font-weight: 600; font-size: var(--fx-text-lg); color: var(--fx-text); text-decoration: none; }
+.fx-brand-mark { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: var(--fx-text); color: var(--fx-bg); }
+.fx-nav-link {
+  display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: var(--fx-radius-md);
+  color: var(--fx-text-2); text-decoration: none; font-size: var(--fx-text-base); font-weight: 500;
+  transition: background-color var(--m-hover) var(--ease-out), color var(--m-hover) var(--ease-out), transform var(--m-press) var(--ease-out);
+}
+.fx-nav-link:hover { background: var(--fx-panel-2); color: var(--fx-text); }
+.fx-nav-link:active { transform: scale(0.98); }
+.fx-nav-link[aria-current='page'] { background: var(--fx-panel-2); color: var(--fx-text); box-shadow: inset 2px 0 0 var(--fx-accent); }
+.fx-sidebar-footer { margin-top: auto; display: flex; flex-direction: column; gap: 8px; padding: 8px; border-top: 1px solid var(--fx-border); }
+.fx-main { min-width: 0; padding: 28px clamp(16px, 4vw, 40px) 64px; }
+.fx-container { max-width: 1180px; margin: 0 auto; }
+.fx-topbar { display: none; }
+
+@media (max-width: 900px) {
+  .fx-shell { grid-template-columns: 1fr; }
+  .fx-sidebar { position: fixed; inset: 0 auto 0 0; width: 264px; z-index: 60; translate: -100% 0; transition: translate var(--m-sheet) var(--ease-drawer); box-shadow: var(--shadow-lg); }
+  .fx-shell[data-menu-open] .fx-sidebar { translate: 0 0; }
+  .fx-scrim { position: fixed; inset: 0; z-index: 55; background: var(--overlay); animation: ui-fade-in var(--m-ui) var(--ease-out) both; }
+  .fx-topbar {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; position: sticky; top: 0; z-index: 40;
+    padding: 10px 16px; border-bottom: 1px solid var(--fx-border); background: color-mix(in srgb, var(--fx-bg) 86%, transparent);
+    backdrop-filter: blur(10px);
+  }
+  .fx-main { padding-top: 20px; }
+}
+
+/* ── Page header ──────────────────────────────────────────────────────── */
+.fx-page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.fx-page-title { margin: 4px 0 0; font-size: var(--fx-text-2xl); font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; }
+.fx-page-subtitle { margin: 6px 0 0; color: var(--fx-text-2); max-width: 640px; }
+
+/* ── Surfaces ─────────────────────────────────────────────────────────── */
+.fx-card { background: var(--fx-panel); border: 1px solid var(--fx-border); border-radius: var(--fx-radius-lg); }
+.fx-card-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--fx-border); }
+.fx-card-title { margin: 0; font-size: var(--fx-text-base); font-weight: 600; }
+.fx-card-body { padding: 16px; }
+.fx-card-link { display: block; color: inherit; text-decoration: none; transition: border-color var(--m-hover) var(--ease-out), transform var(--m-hover) var(--ease-out), background-color var(--m-hover) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .fx-card-link:hover { border-color: var(--fx-border-strong); transform: translateY(-1px); }
+}
+.fx-card-link:active { transform: scale(0.995); transition-duration: var(--m-press); }
+.fx-card-link:focus-visible { outline: 2px solid var(--fx-accent); outline-offset: 2px; }
+.fx-grid { display: grid; gap: 12px; }
+.fx-stat-value { font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+.fx-divider { height: 1px; background: var(--fx-border); border: 0; margin: 0; }
+
+/* ── Buttons ──────────────────────────────────────────────────────────── */
+.fx-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 12px;
+  border-radius: var(--fx-radius-md); border: 1px solid var(--fx-border-strong); background: var(--fx-panel);
+  color: var(--fx-text); font: inherit; font-size: var(--fx-text-sm); font-weight: 500; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: background-color var(--m-hover) var(--ease-out), border-color var(--m-hover) var(--ease-out), transform var(--m-press) var(--ease-out), opacity var(--m-hover) var(--ease-out);
+}
+.fx-button:hover:not(:disabled):not([aria-disabled='true']) { background: var(--fx-panel-2); }
+.fx-button:active:not(:disabled):not([aria-disabled='true']) { transform: scale(0.97); }
+.fx-button:focus-visible { outline: 2px solid var(--fx-accent); outline-offset: 2px; }
+.fx-button:disabled, .fx-button[aria-disabled='true'] { opacity: 0.5; cursor: not-allowed; }
+.fx-button--primary { background: var(--fx-text); color: var(--fx-bg); border-color: var(--fx-text); }
+.fx-button--primary:hover:not(:disabled):not([aria-disabled='true']) { background: var(--fx-text); opacity: 0.88; }
+.fx-button--danger { color: var(--fx-danger); border-color: color-mix(in srgb, var(--fx-danger) 35%, transparent); }
+.fx-button--danger:hover:not(:disabled) { background: var(--fx-danger-soft); }
+.fx-button--ghost { border-color: transparent; background: transparent; }
+.fx-button--small { height: 26px; padding: 0 8px; font-size: var(--fx-text-xs); }
+.fx-icon-button { width: 32px; padding: 0; }

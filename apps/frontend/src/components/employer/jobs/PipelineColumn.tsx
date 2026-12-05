@@ -39,7 +39,8 @@ export default function PipelineColumn({
   return (
     <div
       data-testid={`pipeline-column-${stage.id}`}
-      className="glass"
+      className="glass pipeline-column"
+      data-over={isOver || undefined}
       style={{
         borderRadius: 14, overflow: 'hidden',
         ...(scrollMode ? { minWidth: 260, flexShrink: 0 } : { minWidth: 0 }),
@@ -50,7 +51,7 @@ export default function PipelineColumn({
         padding: '10px 14px', borderBottom: `2px solid ${color}`,
       }}>
         <span style={{ fontFamily: 'var(--font-jetbrains-mono), ui-monospace, monospace', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink)' }}>{stage.text}</span>
-        <span style={{
+        <span className="pipeline-column-count" style={{
           fontFamily: 'var(--font-jetbrains-mono), ui-monospace, monospace', fontSize: 11, color: 'var(--ink-muted)',
           border: '1px solid var(--border)', borderRadius: 999, padding: '1px 8px',
         }}>
@@ -59,11 +60,9 @@ export default function PipelineColumn({
       </header>
       <div
         ref={setNodeRef}
-        style={{
-          padding: 8, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 200,
-          outline: isOver ? '1px dashed var(--thread-indigo)' : 'none', outlineOffset: -4,
-          background: isOver ? 'var(--accent-soft)' : 'transparent',
-        }}
+        className="pipeline-column-body"
+        data-over={isOver || undefined}
+        style={{ padding: 8, display: 'flex', flexDirection: 'column', gap: 8, minHeight: 200 }}
       >
         <SortableContext
           items={applicants.map((applicant) => applicant.application.id)}

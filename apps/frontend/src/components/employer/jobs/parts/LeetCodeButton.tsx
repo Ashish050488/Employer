@@ -10,10 +10,13 @@
 // Renders nothing without data, which is the common case: most applicants are not
 // JobMesh seekers, and an empty or disabled control would imply otherwise.
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Code2 } from 'lucide-react';
 import type { LeetCodeProfile } from '@/types/candidate-profile';
-import LeetCodeModal from '../LeetCodeModal';
+
+// Modal-only: its code is split out and fetched the first time it opens.
+const LeetCodeModal = dynamic(() => import('../LeetCodeModal'), { ssr: false });
 
 export default function LeetCodeButton({ data }: { data: LeetCodeProfile | null | undefined }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -49,7 +52,7 @@ export default function LeetCodeButton({ data }: { data: LeetCodeProfile | null 
           </span>
         )}
       </button>
-      <LeetCodeModal data={data} isOpen={isOpen} onClose={() => setIsOpen(false)} />
+      {isOpen && <LeetCodeModal data={data} isOpen={isOpen} onClose={() => setIsOpen(false)} />}
     </>
   );
 }

@@ -28,19 +28,21 @@ export function Drawer({
   if (!isOpen) return null;
 
   const panel: CSSProperties = side === 'right'
-    ? { top: 0, right: 0, height: '100vh', width: '100%', maxWidth: WIDTH[width], borderLeft: '1px solid var(--border)', animation: 'fadeIn 200ms ease' }
+    ? { top: 0, right: 0, height: '100vh', width: '100%', maxWidth: WIDTH[width], borderLeft: '1px solid var(--border)' }
     : { left: 0, right: 0, bottom: 0, maxHeight: '85vh', borderTopLeftRadius: RADIUS.xl, borderTopRightRadius: RADIUS.xl, borderTop: '1px solid var(--border)', animation: 'sheetSlideUp 240ms cubic-bezier(0.16,1,0.3,1)' };
 
   return createPortal(
     <div
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position: 'fixed', inset: 0, zIndex: Z.modal, background: 'var(--overlay)', animation: 'fadeIn 160ms ease' }}
+      className="ui-modal-backdrop"
+      style={{ position: 'fixed', inset: 0, zIndex: Z.modal, background: 'var(--overlay)' }}
     >
       <div
         ref={ref}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        className={side === 'right' ? 'ui-drawer-right' : undefined}
         style={{ position: 'absolute', display: 'flex', flexDirection: 'column', background: 'var(--glass-strong)', backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-sat))', WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-sat))', boxShadow: SHADOW.lg, ...panel }}
       >
         <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
@@ -49,6 +51,7 @@ export function Drawer({
             type="button"
             onClick={onClose}
             aria-label="Close panel"
+            className="ui-modal-close"
             style={{ display: 'flex', border: 'none', background: 'transparent', color: 'var(--ink-muted)', cursor: 'pointer', padding: 4, borderRadius: RADIUS.sm }}
           >
             <X size={18} />

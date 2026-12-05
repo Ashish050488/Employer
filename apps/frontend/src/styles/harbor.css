@@ -1,0 +1,176 @@
+/* FILE: src/styles/harbor.css
+   The /harbor showcase (Track 1 pipeline evidence). Runs inside .hm-root, so
+   it inherits the landing's dark ground, ink scale and indigo accent; the one
+   addition is a "reward" green that means exactly one thing here: a trial
+   scored 1.0.
+
+   Motion, in order of arrival: the hero rises, the pipeline track draws
+   itself left to right while each stage node lights in sequence, then a
+   signal beam loops along the track forever. Task cards stagger in, and their
+   reward badges pop in after the card lands. Transform and opacity only;
+   base.css collapses every duration under prefers-reduced-motion. */
+
+.harbor-page {
+  --reward-pass: #4ADE80;
+  --reward-pass-soft: rgba(74, 222, 128, 0.12);
+  --reward-pass-edge: rgba(74, 222, 128, 0.35);
+  --reward-zero: var(--ink-muted);
+  --reward-zero-soft: rgba(255, 255, 255, 0.05);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+/* Ambient: a faint grid and a slow-drifting indigo glow behind the hero. */
+.harbor-ambient {
+  position: absolute; inset: 0 0 auto 0; height: 720px; z-index: -1; pointer-events: none;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 0%, #000 30%, transparent 75%);
+}
+.harbor-glow {
+  position: absolute; top: -220px; left: 50%; width: 760px; height: 520px; z-index: -1;
+  margin-left: -380px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(139, 149, 242, 0.28), transparent);
+  filter: blur(20px);
+  animation: harbor-drift 14s var(--ease-in-out) infinite alternate;
+}
+@keyframes harbor-drift { to { translate: 60px 40px; scale: 1.12; } }
+
+.harbor-gradient-text {
+  background: linear-gradient(100deg, var(--ink) 20%, var(--accent) 55%, var(--reward-pass) 95%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.harbor-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 999px;
+  border: 1px solid var(--border-mid); background: rgba(255, 255, 255, 0.02);
+  font-size: 12px; color: var(--ink-2);
+  transition: border-color var(--m-hover) var(--ease-out), background-color var(--m-hover) var(--ease-out);
+}
+.harbor-chip:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, 0.05); }
+.harbor-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--reward-pass); position: relative; }
+.harbor-live-dot::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--reward-pass);
+  animation: harbor-ping 2s var(--ease-out) infinite;
+}
+@keyframes harbor-ping { from { opacity: 0.7; scale: 1; } to { opacity: 0; scale: 2.6; } }
+
+/* ── Pipeline flow ────────────────────────────────────────────────────── */
+.harbor-flow { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.harbor-flow__track {
+  position: absolute; top: 28px; left: calc(100% / 12); right: calc(100% / 12); height: 2px;
+  background: var(--border-mid); overflow: hidden; border-radius: 2px;
+}
+.harbor-flow__fill {
+  position: absolute; inset: 0; background: linear-gradient(90deg, var(--accent), var(--reward-pass));
+  transform-origin: left center; animation: harbor-draw 1400ms var(--ease-reveal) 200ms both;
+}
+@keyframes harbor-draw { from { scale: 0 1; } }
+.harbor-flow__beam {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 22%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.95), transparent);
+  animation: harbor-beam 2800ms linear 1600ms infinite both;
+}
+@keyframes harbor-beam { from { translate: -100% 0; } to { translate: 460% 0; } }
+
+.harbor-flow__stage { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; }
+.harbor-flow__node {
+  position: relative; width: 58px; height: 58px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--paper-3); border: 1px solid var(--border-strong); color: var(--ink);
+  animation: harbor-node-in 520ms var(--ease-spring) both;
+  animation-delay: calc(200ms + var(--i, 0) * 180ms);
+  transition: border-color var(--m-hover) var(--ease-out), translate var(--m-hover) var(--ease-out);
+}
+.harbor-flow__stage:hover .harbor-flow__node { border-color: var(--accent); translate: 0 -2px; }
+.harbor-flow__node[data-tone='pass'] { border-color: var(--reward-pass-edge); color: var(--reward-pass); background: #0c1a12; }
+.harbor-flow__node[data-tone='zero'] { color: var(--ink-muted); }
+@keyframes harbor-node-in { from { opacity: 0; scale: 0.7; } }
+/* A ring that ripples outward as the beam passes each node. */
+.harbor-flow__node::after {
+  content: ''; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--accent);
+  opacity: 0; animation: harbor-ring 2800ms var(--ease-out) infinite;
+  animation-delay: calc(1600ms + var(--i, 0) * 467ms);
+}
+.harbor-flow__node[data-tone='pass']::after { border-color: var(--reward-pass); }
+@keyframes harbor-ring { 0% { opacity: 0.8; scale: 1; } 40%, 100% { opacity: 0; scale: 1.6; } }
+.harbor-flow__label { font-size: 13px; font-weight: 500; color: var(--ink); animation: ui-rise-in var(--m-enter) var(--ease-out) both; animation-delay: calc(320ms + var(--i, 0) * 180ms); }
+.harbor-flow__detail { font-size: 11px; line-height: 1.45; color: var(--ink-muted); max-width: 160px; animation: ui-fade-in var(--m-enter) var(--ease-out) both; animation-delay: calc(400ms + var(--i, 0) * 180ms); }
+
+@media (max-width: 767px) {
+  .harbor-flow { grid-template-columns: 1fr; gap: 18px; }
+  .harbor-flow__track { top: 29px; bottom: 29px; left: 28px; right: auto; width: 2px; height: auto; }
+  .harbor-flow__fill { transform-origin: center top; animation-name: harbor-draw-vertical; }
+  .harbor-flow__beam { width: auto; right: 0; height: 22%; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.95), transparent); animation-name: harbor-beam-vertical; }
+  .harbor-flow__stage { flex-direction: row; text-align: left; align-items: center; gap: 14px; }
+  .harbor-flow__detail { max-width: none; }
+}
+@keyframes harbor-draw-vertical { from { scale: 1 0; } }
+@keyframes harbor-beam-vertical { from { translate: 0 -100%; } to { translate: 0 460%; } }
+
+/* ── Stat tiles + verdicts ────────────────────────────────────────────── */
+.harbor-tile {
+  border: 1px solid var(--border-mid); border-radius: 16px; padding: 18px 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.03), transparent);
+  transition: border-color var(--m-hover) var(--ease-out), translate var(--m-hover) var(--ease-out);
+}
+.harbor-tile:hover { border-color: var(--border-strong); translate: 0 -2px; }
+.harbor-tile__value { font-size: 40px; line-height: 1; letter-spacing: -0.03em; color: var(--ink); }
+
+/* ── Task card ────────────────────────────────────────────────────────── */
+.harbor-card {
+  position: relative; border: 1px solid var(--border-mid); border-radius: 20px; padding: 24px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), rgba(255, 255, 255, 0.005));
+  transition: border-color var(--m-ui) var(--ease-out);
+}
+.harbor-card:hover { border-color: var(--border-strong); }
+/* A hairline of light that sweeps the card's top edge on hover. */
+.harbor-card::before {
+  content: ''; position: absolute; top: -1px; left: 24px; right: 24px; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--reward-pass), transparent);
+  opacity: 0; scale: 0.4 1; transition: opacity 400ms var(--ease-out), scale 600ms var(--ease-reveal);
+}
+.harbor-card:hover::before { opacity: 1; scale: 1 1; }
+
+/* Reward badges pop in once the card has landed, with one small overshoot. */
+.harbor-reward {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 26px; padding: 0 8px;
+  border-radius: 8px; font-size: 12px; font-weight: 600; position: relative; overflow: hidden;
+  animation: harbor-reward-in 480ms var(--ease-spring) both;
+  animation-delay: calc(500ms + var(--i, 0) * 90ms);
+}
+.harbor-reward--zero { color: var(--reward-zero); background: var(--reward-zero-soft); border: 1px solid var(--border-mid); }
+.harbor-reward--pass { color: var(--reward-pass); background: var(--reward-pass-soft); border: 1px solid var(--reward-pass-edge); }
+.harbor-reward--pass::after {
+  content: ''; position: absolute; inset: 0; translate: -120% 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.45), transparent 70%);
+  animation: harbor-sheen 900ms var(--ease-out) both; animation-delay: calc(900ms + var(--i, 0) * 90ms);
+}
+@keyframes harbor-reward-in { from { opacity: 0; scale: 0.6; translate: 0 6px; } }
+@keyframes harbor-sheen { to { translate: 120% 0; } }
+
+.harbor-details { border: 1px solid var(--border); border-radius: 12px; background: rgba(255, 255, 255, 0.015); transition: border-color var(--m-hover) var(--ease-out); }
+.harbor-details:hover { border-color: var(--border-mid); }
+.harbor-details > summary { list-style: none; cursor: pointer; padding: 14px 16px; display: flex; align-items: center; gap: 8px; border-radius: 12px; }
+.harbor-details > summary::-webkit-details-marker { display: none; }
+.harbor-details > summary:hover { color: var(--ink); }
+.harbor-details > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.harbor-code { margin: 0; padding: 0 16px 16px; max-height: 300px; overflow: auto; font-size: 12px; line-height: 1.6; }
+.harbor-diff-add { color: #86EFAC; background: rgba(74, 222, 128, 0.07); display: block; }
+.harbor-diff-remove { color: #FCA5A5; background: rgba(248, 113, 113, 0.07); display: block; }
+.harbor-diff-hunk { color: var(--accent); display: block; }
+.harbor-diff-meta { color: var(--ink-faint); display: block; }
+
+.harbor-skeleton { border-radius: 20px; border: 1px solid var(--border); background: var(--paper-2); }
+.harbor-meter-fill {
+  background: linear-gradient(90deg, var(--accent), var(--reward-pass));
+  transform-origin: left center; scale: var(--meter-scale, 0) 1;
+  animation: harbor-draw 1200ms var(--ease-reveal) 700ms both;
+}
+/* Cards revealed on scroll hold their badge and meter animations until they
+   arrive, so the cascade plays where the reader is looking. */
+.ui-reveal[data-armed]:not([data-revealed]) .harbor-reward,
+.ui-reveal[data-armed]:not([data-revealed]) .harbor-reward::after,
+.ui-reveal[data-armed]:not([data-revealed]) .harbor-meter-fill { animation-play-state: paused; }

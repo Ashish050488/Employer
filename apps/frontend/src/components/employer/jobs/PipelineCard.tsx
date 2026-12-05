@@ -17,11 +17,13 @@ const NO_MOVE_TOOLTIP = "You don't have permission to move applicants. Ask an ad
 
 /** `canMove` gates drag (UX only — the backend still enforces the move). */
 export default function PipelineCard({
-  applicant, isDragging, canMove = true, onOpen,
+  applicant, isDragging, isOverlay = false, canMove = true, onOpen,
   archiveReasons = [], canArchive = false, onArchived,
 }: {
   applicant: Applicant;
   isDragging?: boolean;
+  /** The lifted copy under the pointer (DragOverlay): scaled, tilted, shadowed. */
+  isOverlay?: boolean;
   canMove?: boolean;
   onOpen?: (applicantId: string) => void;
   /** Omitted by the drag overlay, which renders a non-interactive copy. */
@@ -39,6 +41,8 @@ export default function PipelineCard({
   const score = usableScore(applicant.score);
   const badge = getScoreBadgeStyle(score);
   const dragging = isDragging || isActive;
+  // The original card left in the column while its overlay copy is dragged.
+  const isPlaceholder = isActive && !isOverlay;
   // Time in CURRENT stage (lastStageMovedAt), not since applied. Falls back to
   // appliedAt so a candidate who has never moved still shows an age.
   const stageMovedAt = applicant.application.lastStageMovedAt ?? applicant.application.appliedAt;
@@ -48,13 +52,14 @@ export default function PipelineCard({
       ref={setNodeRef}
       {...attributes}
       {...(canMove ? listeners : {})}
-      className="pipeline-card"
+      className={isOverlay ? 'pipeline-card pipeline-card--overlay' : 'pipeline-card'}
+      data-drag-placeholder={isPlaceholder || undefined}
       title={canMove ? undefined : NO_MOVE_TOOLTIP}
       onClick={() => onOpen?.(applicant.application.id)}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
-        opacity: dragging ? 0.5 : 1,
+        opacity: dragging && !isOverlay && !isPlaceholder ? 0.5 : undefined,
         touchAction: 'none',
         background: 'var(--glass-card)',
         border: '1px solid var(--border)',

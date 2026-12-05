@@ -120,6 +120,7 @@ export function ActionsMenu({
           ref={menuRef}
           role="menu"
           aria-label={label}
+          className="ui-popover"
           onKeyDown={onMenuKeyDown}
           onClick={(event) => event.stopPropagation()}
           style={{

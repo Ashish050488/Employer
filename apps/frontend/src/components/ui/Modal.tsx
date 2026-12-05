@@ -29,11 +29,12 @@ export function Modal({
   return createPortal(
     <div
       onMouseDown={(e) => { if (closeOnOverlayClick && e.target === e.currentTarget) onClose(); }}
+      className="ui-modal-backdrop"
       style={{
         position: 'fixed', inset: 0, zIndex: Z.modal,
         background: 'var(--overlay)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        padding: 16, animation: 'fadeIn 160ms ease',
+        padding: 16,
       }}
     >
       <div
@@ -41,10 +42,11 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        className="ui-modal-panel"
         style={{
           width: '100%', maxWidth: WIDTH[size], maxHeight: '90vh', overflow: 'auto',
           background: 'var(--glass-strong)', backdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-sat))', WebkitBackdropFilter: 'blur(var(--glass-blur)) saturate(var(--glass-sat))', borderRadius: RADIUS.xl, boxShadow: SHADOW.lg,
-          border: '1px solid var(--border-hairline)', animation: 'scaleIn 180ms ease',
+          border: '1px solid var(--border-hairline)',
         }}
       >
         <header style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '16px 20px', borderBottom: '1px solid var(--border)' }}>
@@ -53,6 +55,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
+            className="ui-modal-close"
             style={{ display: 'flex', border: 'none', background: 'transparent', color: 'var(--ink-muted)', cursor: 'pointer', padding: 4, borderRadius: RADIUS.sm }}
           >
             <X size={18} />

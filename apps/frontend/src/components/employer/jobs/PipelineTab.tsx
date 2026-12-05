@@ -9,11 +9,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
-  DndContext, DragOverlay, PointerSensor, KeyboardSensor, useSensor, useSensors,
+  DndContext, DragOverlay, PointerSensor, KeyboardSensor, useSensor, useSensors, defaultDropAnimationSideEffects,
 } from '@dnd-kit/core';
-import type { DragEndEvent, DragStartEvent, Announcements } from '@dnd-kit/core';
+import type { DragEndEvent, DragStartEvent, Announcements, DropAnimation } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
-import { Alert, Button, Stack, SkeletonCard, useToast } from '@/components/ui';
+import { Alert, Button, Stack, useToast } from '@/components/ui';
+import PipelineSkeleton from '@/components/employer/jobs/PipelineSkeleton';
 import PipelineColumn from '@/components/employer/jobs/PipelineColumn';
 import PipelineCard from '@/components/employer/jobs/PipelineCard';
 import {
@@ -26,6 +27,13 @@ import { canMoveApplicant, canArchiveApplicant } from '@/lib/team-permissions';
 import { trackEvent } from '@/lib/analytics-events';
 
 type LoadState = 'loading' | 'loaded' | 'error';
+// The lifted card settles into its slot on the shared ease-out curve; the
+// placeholder fades back to full strength as it lands.
+const DROP_ANIMATION: DropAnimation = {
+  duration: 220,
+  easing: 'cubic-bezier(0.23, 1, 0.32, 1)',
+  sideEffects: defaultDropAnimationSideEffects({ styles: { active: { opacity: '0.45' } } }),
+};
 const LOAD_ERROR_MESSAGE = 'Could not load the pipeline.';
 
 export default function PipelineTab({ postingId }: { postingId: string }) {
@@ -126,7 +134,7 @@ export default function PipelineTab({ postingId }: { postingId: string }) {
     onDragCancel: () => 'Move cancelled.',
   };
 
-  if (loadState === 'loading') return <SkeletonCard lines={5} />;
+  if (loadState === 'loading') return <PipelineSkeleton />;
   if (loadState === 'error') {
     return (
       <Alert type="error">
@@ -144,6 +152,7 @@ export default function PipelineTab({ postingId }: { postingId: string }) {
       accessibility={{ announcements }}
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
+      onDragCancel={() => { setActiveApplicantId(null); setTimeout(() => { recentDragRef.current = false; }, 0); }}
     >
       {/* ≤6 stages: equal columns across the FULL width. More: horizontal scroll. */}
       <div
@@ -161,8 +170,8 @@ export default function PipelineTab({ postingId }: { postingId: string }) {
           />
         ))}
       </div>
-      <DragOverlay>
-        {activeApplicant ? <PipelineCard applicant={activeApplicant} isDragging canMove={canMove} /> : null}
+      <DragOverlay dropAnimation={DROP_ANIMATION}>
+        {activeApplicant ? <PipelineCard applicant={activeApplicant} isDragging isOverlay canMove={canMove} /> : null}
       </DragOverlay>
     </DndContext>
   );

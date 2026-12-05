@@ -7,6 +7,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
+import { CountUpNumber } from '@/components/ui/CountUpNumber';
 
 const MONO = 'var(--font-jetbrains-mono), ui-monospace, monospace';
 
@@ -54,19 +55,29 @@ export function DashboardCard({ title, action, fill, bodyMaxHeight, children }: 
   );
 }
 
-export function KpiTile({ label, value, onClick }: {
+export function KpiTile({ label, value, count, suffix, onClick }: {
   label: string;
-  value: string;
+  /** Display text, used when `count` is not given. */
+  value?: string;
+  /** A raw figure: counts up from zero on first view. null renders "—". */
+  count?: number | null;
+  suffix?: string;
   onClick?: () => void;
 }) {
   return (
     <div
       data-testid="kpi-tile"
       onClick={onClick}
-      className={onClick ? 'glass jb-link-card' : 'glass'}
+      onKeyDown={onClick ? (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); onClick(); } } : undefined}
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      data-clickable={onClick ? '' : undefined}
+      className={onClick ? 'glass jb-link-card ui-tile' : 'glass ui-tile'}
       style={{ borderRadius: 12, padding: '14px 16px', cursor: onClick ? 'pointer' : 'default' }}
     >
-      <p className="font-display" style={{ margin: 0, fontSize: 30, lineHeight: 1, letterSpacing: '-0.03em', color: 'var(--ink)' }}>{value}</p>
+      <p className="font-display" style={{ margin: 0, fontSize: 30, lineHeight: 1, letterSpacing: '-0.03em', color: 'var(--ink)' }}>
+        {count !== undefined ? <CountUpNumber value={count} suffix={suffix} /> : value}
+      </p>
       <p style={{ margin: '8px 0 0', fontFamily: MONO, fontSize: 10, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-muted)' }}>{label}</p>
     </div>
   );

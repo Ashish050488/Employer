@@ -1,15 +1,12 @@
 // FILE: src/components/ui/Skeleton.tsx
 // Loading placeholders. SkeletonLine for single bars, SkeletonCard for a
-// card-shaped cluster. Both use the global `shimmer` keyframe.
+// card-shaped cluster. Both use the composited `.m-skeleton` shimmer from
+// motion.css: a highlight that slides across on `transform`, so the shimmer
+// never repaints the block itself.
 import type { CSSProperties } from 'react';
 import { RADIUS } from '../../theme/tokens';
 
-const SHIMMER: CSSProperties = {
-  background: 'linear-gradient(90deg, var(--paper-2) 25%, var(--surface-muted) 37%, var(--paper-2) 63%)',
-  backgroundSize: '400px 100%',
-  animation: 'shimmer 1.4s ease-in-out infinite',
-  borderRadius: RADIUS.xs,
-};
+const SHIMMER: CSSProperties = { borderRadius: RADIUS.xs };
 
 export function SkeletonLine({
   width = '100%', height = 14, style,
@@ -18,7 +15,7 @@ export function SkeletonLine({
   height?: number;
   style?: CSSProperties;
 }) {
-  return <div aria-hidden style={{ ...SHIMMER, width, height, ...style }} />;
+  return <div aria-hidden className="m-skeleton" style={{ ...SHIMMER, width, height, ...style }} />;
 }
 
 export function SkeletonCard({
@@ -30,6 +27,7 @@ export function SkeletonCard({
   return (
     <div
       aria-hidden
+      className="ui-fade"
       style={{
         padding: 16, borderRadius: RADIUS.lg,
         border: '1px solid var(--border)', background: 'var(--surface)',

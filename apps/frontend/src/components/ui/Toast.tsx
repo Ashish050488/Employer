@@ -8,7 +8,11 @@ import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
 import { RADIUS, SHADOW, Z, TYPE } from '../../theme/tokens';
 
 type ToastVariant = 'success' | 'error' | 'info';
-interface ToastItem { id: number; variant: ToastVariant; message: string }
+interface ToastItem { id: number; variant: ToastVariant; message: string; isLeaving?: boolean }
+
+const TOAST_VISIBLE_MILLISECONDS = 5000;
+/** Matches --m-exit in theme-tokens.css: the exit transition runs, then the node is removed. */
+const TOAST_EXIT_MILLISECONDS = 140;
 
 interface ToastApi { showToast: (variant: ToastVariant, message: string) => void }
 const ToastCtx = createContext<ToastApi | null>(null);
@@ -28,7 +32,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback((variant: ToastVariant, message: string) => {
     const id = nextId.current++;
     setToasts((prev) => [...prev, { id, variant, message }]);
-    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 5000);
+    setTimeout(() => {
+      setToasts((prev) => prev.map((t) => (t.id === id ? { ...t, isLeaving: true } : t)));
+      setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), TOAST_EXIT_MILLISECONDS);
+    }, TOAST_VISIBLE_MILLISECONDS);
   }, []);
 
   return (
@@ -48,12 +55,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <div
                 key={t.id}
                 role="status"
+                className="ui-toast"
+                data-leaving={t.isLeaving || undefined}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 10, minWidth: 240, maxWidth: 380,
                   padding: '12px 14px', borderRadius: RADIUS.lg, background: 'var(--glass-strong)', backdropFilter: 'blur(16px)', WebkitBackdropFilter: 'blur(16px)',
                   border: '1px solid var(--border-hairline)', boxShadow: SHADOW.lg,
                   color: 'var(--ink)', fontSize: TYPE.base, fontWeight: 500,
-                  animation: 'toastIn 240ms cubic-bezier(0.16,1,0.3,1)',
                 }}
               >
                 <Icon size={18} color={COLOR[t.variant]} style={{ flexShrink: 0 }} />

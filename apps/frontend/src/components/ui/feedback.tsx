@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Card } from './Card';
 import { Button } from './Button';
+import { CountUpNumber } from './CountUpNumber';
 
 interface EmptyStateAction { label: string; onClick: () => void }
 
@@ -95,7 +96,9 @@ export function StatCard({ icon, value, label, accent }: { icon: ReactNode; valu
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         color: accent ? 'var(--accent)' : 'var(--ink-muted)', marginBottom: 14,
       }}>{icon}</div>
-      <div className="font-display" style={{ fontSize: '2rem', fontWeight: 400, color: 'var(--ink)', lineHeight: 1, letterSpacing: '-0.03em' }}>{value}</div>
+      <div className="font-display" style={{ fontSize: '2rem', fontWeight: 400, color: 'var(--ink)', lineHeight: 1, letterSpacing: '-0.03em' }}>
+        {typeof value === 'number' ? <CountUpNumber value={value} /> : value}
+      </div>
       <p style={{ fontFamily: 'var(--font-jetbrains-mono), ui-monospace, monospace', fontSize: 11, letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--ink-muted)', marginTop: 8 }}>{label}</p>
     </Card>
   );

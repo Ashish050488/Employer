@@ -5,6 +5,7 @@
 // but never an action they cannot take — no disabled button, no tooltip.
 // The backend 403s regardless; this gate only keeps the UI honest.
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Card, Button, Alert, Stack, Tooltip, useToast } from '@/components/ui';
@@ -13,7 +14,6 @@ import { useSchedulingPool } from './useSchedulingPool';
 import { useApplicantInterviews } from '@/hooks/employer/useApplicantInterviews';
 import { useEmployer } from '@/context/employer/EmployerContext';
 import { canScheduleInterview } from '@/lib/team-permissions';
-import ScheduleInterviewModal from './ScheduleInterviewModal';
 import InterviewCard from './InterviewCard';
 import InterviewFeedbackPrompt from './InterviewFeedbackPrompt';
 import CancelInterviewDialog from './CancelInterviewDialog';
@@ -23,6 +23,9 @@ import { isAwaitingFeedback } from './interview-feedback-helpers';
 import type { Interview } from '@/types/employer-interviews';
 import type { Stage, ArchiveReason } from '@/types/employer-applicants';
 import { utcIsoToIstLocal } from '@/utils/ist-datetime';
+
+// Modal-only: its code is split out and fetched the first time it opens.
+const ScheduleInterviewModal = dynamic(() => import('./ScheduleInterviewModal'), { ssr: false });
 
 /** Pool interviews carry source 'pool'; older payloads lack the field, but a
  *  pool interview is also the only kind with an empty proposedSlots. */

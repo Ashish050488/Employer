@@ -12,10 +12,18 @@
 // contests, no tagged skills or no calendar gets a shorter panel rather than a
 // row of empty headings.
 
+import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
 import type { LeetCodeProfile } from '@/types/candidate-profile';
 import ContributionHeatmap from './ContributionHeatmap';
-import LeetCodeContestChart from './LeetCodeContestChart';
+import { SkeletonLine } from '@/components/ui/Skeleton';
+
+// recharts is the heaviest dependency on this surface: load the chart on
+// demand, with a same-height shimmer so nothing below it jumps.
+const LeetCodeContestChart = dynamic(() => import('./LeetCodeContestChart'), {
+  ssr: false,
+  loading: () => <SkeletonLine height={180} style={{ borderRadius: 12, marginTop: 12 }} />,
+});
 
 /** Semantic, not literal: these follow the theme instead of being three fixed hues. */
 const DIFFICULTY_ROWS = [

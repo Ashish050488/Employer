@@ -4,12 +4,15 @@
 // more candidates, and the keyboard-shortcut help. Grouped here so RankedTab keeps
 // owning list state rather than three unrelated pieces of chrome.
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Upload } from 'lucide-react';
 import { Button } from '@/components/ui';
 import ExportApplicantsButton from './ExportApplicantsButton';
-import BulkImportModal from './BulkImportModal';
 import KeyboardShortcutsHelp from './KeyboardShortcutsHelp';
+
+// Modal-only: its code is split out and fetched the first time it opens.
+const BulkImportModal = dynamic(() => import('./BulkImportModal'), { ssr: false });
 
 export default function RankedToolbarActions({
   postingId, canManage, onImported, helpOpen, onHelpOpen, onHelpClose, onModalStateChange,

@@ -87,14 +87,14 @@ export function Button({
   const cls = `ui-btn${className ? ` ${className}` : ''}`;
   if (Tag === 'a') {
     return (
-      <a href={href} className={cls} style={merged}
+      <a href={href} className={cls} style={merged} data-variant={variant}
         onFocus={(e) => { focusRing(true)(e); onFocus?.(e as never); }}
         onBlur={(e) => { focusRing(false)(e); onBlur?.(e as never); }}
         {...(rest as object)}>{inner}</a>
     );
   }
   return (
-    <button disabled={loading || rest.disabled} className={cls} style={merged}
+    <button disabled={loading || rest.disabled} className={cls} style={merged} data-variant={variant}
       aria-busy={loading || undefined}
       onFocus={(e) => { focusRing(true)(e); onFocus?.(e); }}
       onBlur={(e) => { focusRing(false)(e); onBlur?.(e); }}

@@ -10,10 +10,13 @@
 // Renders nothing without data, which is the common case: most applicants are not
 // JobMesh seekers, and an empty or disabled control would imply otherwise.
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { Github } from 'lucide-react';
 import type { GitHubProfile } from '@/types/candidate-profile';
-import GitHubModal from '../GitHubModal';
+
+// Modal-only: its code is split out and fetched the first time it opens.
+const GitHubModal = dynamic(() => import('../GitHubModal'), { ssr: false });
 
 export default function GitHubButton({ data }: { data: GitHubProfile | null | undefined }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -49,7 +52,7 @@ export default function GitHubButton({ data }: { data: GitHubProfile | null | un
           </span>
         )}
       </button>
-      <GitHubModal data={data} isOpen={isOpen} onClose={() => setIsOpen(false)} />
+      {isOpen && <GitHubModal data={data} isOpen={isOpen} onClose={() => setIsOpen(false)} />}
     </>
   );
 }

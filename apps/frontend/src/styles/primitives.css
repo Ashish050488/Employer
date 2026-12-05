@@ -85,11 +85,21 @@ label:active .ui-check { transform: scale(0.9); }
   .rise { animation: none; opacity: 1; transform: none; }
 }
 
+/* Same composited sweep as .m-skeleton: the highlight travels on transform
+   instead of repainting the block's background every frame. */
 .skeleton {
-  background: linear-gradient(90deg, var(--paper-2) 0%, var(--paper-3) 40%, var(--paper-2) 80%);
-  background-size: 800px 100%;
-  animation: shimmer 1.6s infinite linear;
+  position: relative;
+  overflow: hidden;
+  background: var(--paper-2);
   border-radius: 8px;
+}
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--paper-3), transparent);
+  animation: m-shimmer 1.6s var(--ease-in-out) infinite;
 }
 
 /* Flat card: a solid fill and a hairline. No blur, no top-edge sheen, no lift

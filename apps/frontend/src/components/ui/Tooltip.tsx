@@ -37,12 +37,13 @@ export function Tooltip({
         <span
           role="tooltip"
           id={id}
+          className="ui-tooltip"
           style={{
             position: 'absolute', ...POS[position], zIndex: Z.toast,
             background: 'var(--ink)', color: 'var(--paper)',
             padding: '6px 9px', borderRadius: RADIUS.sm, fontSize: TYPE.xs,
             fontWeight: 500, whiteSpace: 'nowrap', boxShadow: SHADOW.md,
-            pointerEvents: 'none', animation: 'fadeIn 120ms ease',
+            pointerEvents: 'none',
           }}
         >
           {content}

@@ -14,7 +14,7 @@ import { useIsNarrowViewport } from '@/components/employer/jobs/useIsNarrowViewp
 import { useEmployer } from '@/context/employer/EmployerContext';
 import { useDashboard } from '@/hooks/employer/useDashboard';
 import { withOrigin, NAV_ORIGINS } from '@/lib/nav-origin';
-import { KpiTile, kpiValue } from './dashboard/DashboardCard';
+import { KpiTile } from './dashboard/DashboardCard';
 import ActiveJobsCard from './dashboard/ActiveJobsCard';
 import TopCandidatesCard from './dashboard/TopCandidatesCard';
 import { UpcomingInterviewsCard, ActivityCard } from './dashboard/ActivityCard';
@@ -94,12 +94,12 @@ export default function EmployerDashboard() {
         </Button>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, flexShrink: 0 }}>
-        <KpiTile label="Active jobs" value={kpiValue(kpis.activeJobs)} onClick={() => router.push('/employer/jobs')} />
-        <KpiTile label="Total applicants" value={kpiValue(kpis.totalApplicants)} />
-        <KpiTile label="Interviews this week" value={kpiValue(kpis.interviewsThisWeek)} />
-        <KpiTile label="Avg. AI score" value={kpiValue(kpis.avgAiScore)} />
-        <KpiTile label="Avg. time to hire" value={kpiValue(kpis.avgDaysToHire, 'd')} />
+      <div className="ui-stagger" style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 10, flexShrink: 0 }}>
+        <KpiTile label="Active jobs" count={kpis.activeJobs} onClick={() => router.push('/employer/jobs')} />
+        <KpiTile label="Total applicants" count={kpis.totalApplicants} />
+        <KpiTile label="Interviews this week" count={kpis.interviewsThisWeek} />
+        <KpiTile label="Avg. AI score" count={kpis.avgAiScore} />
+        <KpiTile label="Avg. time to hire" count={kpis.avgDaysToHire} suffix="d" />
       </div>
 
       {/* NO wrapping on desktop: a wrapping flex container sizes its line from
@@ -112,7 +112,7 @@ export default function EmployerDashboard() {
         ...(narrow ? {} : { flex: 1, minHeight: 0 }),
       }}>
         {/* Each column scrolls on its own so a long list never scrolls the page. */}
-        <div className={narrow ? undefined : 'panel-scroll'} style={{
+        <div className={narrow ? 'ui-stagger' : 'panel-scroll ui-stagger'} style={{
           flex: '1 1 480px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16,
           ...(narrow ? {} : { minHeight: 0, overflowY: 'auto' }),
         }}>
@@ -123,7 +123,7 @@ export default function EmployerDashboard() {
               candidates), so the two sit in different columns rather than merging. */}
           <CompanyActivityCard />
         </div>
-        <div style={{
+        <div className="ui-stagger" style={{
           width: narrow ? '100%' : 380, flexShrink: 0,
           display: 'flex', flexDirection: 'column', gap: 16,
           ...(narrow ? {} : { minHeight: 0 }),

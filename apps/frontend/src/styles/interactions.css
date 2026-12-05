@@ -1,0 +1,171 @@
+/* FILE: src/styles/interactions.css
+   The "alive" layer for the app's shared primitives: button hover veils,
+   overlay entrances (menu, tooltip, modal, drawer, toast), the sliding tab
+   indicator, card lift, the kanban drag states, list stagger and the
+   accordion reveal.
+
+   Numbers come from the motion tokens in theme-tokens.css. Entrances use the
+   INDIVIDUAL transform properties (`translate`, `scale`, `rotate`) rather
+   than `transform`, so they compose with inline transforms that components
+   already set (tooltip centring, dnd-kit sortable offsets) instead of
+   overwriting them. Only opacity and transforms animate.
+
+   Reduced motion is handled once in base.css (every duration collapses to
+   1ms); the few static transforms here (drag tilt) are removed at the end. */
+
+/* ── Button hover + press veil ──────────────────────────────────────────
+   The Button primitive paints its colours inline, so hover cannot change the
+   background. A currentColor veil on a pseudo-element works for every
+   variant at once and animates opacity only. */
+.ui-btn { position: relative; isolation: isolate; }
+.ui-btn:not([data-variant='link'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: currentColor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--m-hover) var(--ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .ui-btn:hover:not(:disabled)::before { opacity: 0.08; }
+}
+.ui-btn:active:not(:disabled)::before { opacity: 0.14; transition-duration: var(--m-press); }
+.ui-btn:disabled { cursor: not-allowed; }
+
+/* ── Shared entrance keyframes ──────────────────────────────────────── */
+@keyframes ui-fade-in { from { opacity: 0; } }
+@keyframes ui-rise-in { from { opacity: 0; translate: 0 8px; } }
+@keyframes ui-pop-in { from { opacity: 0; scale: var(--overlay-scale); translate: 0 -4px; } }
+@keyframes ui-modal-in { from { opacity: 0; scale: var(--overlay-scale); translate: 0 10px; } }
+@keyframes ui-drawer-in-right { from { translate: 100% 0; } }
+@keyframes ui-toast-in { from { opacity: 0; translate: 0 16px; scale: 0.97; } }
+
+/* Menus and popovers grow from their trigger corner, not from the centre. */
+.ui-popover {
+  transform-origin: var(--popover-origin, top right);
+  animation: ui-pop-in var(--m-ui) var(--ease-out) both;
+}
+.ui-tooltip { animation: ui-fade-in 125ms var(--ease-out) both; }
+
+/* Modals stay centred — they are not anchored to a trigger. */
+.ui-modal-backdrop { animation: ui-fade-in var(--m-ui) var(--ease-out) both; }
+.ui-modal-panel { animation: ui-modal-in 260ms var(--ease-out) both; }
+.ui-modal-close {
+  transition: background-color var(--m-hover) var(--ease-out), color var(--m-hover) var(--ease-out), transform var(--m-press) var(--ease-out);
+}
+.ui-modal-close:hover { background: var(--surface-sunken) !important; color: var(--ink) !important; }
+.ui-modal-close:active { transform: scale(0.92); }
+
+.ui-drawer-right { animation: ui-drawer-in-right var(--m-sheet) var(--ease-drawer) both; }
+
+/* Toasts: transitions (not keyframes) on the way out so a burst of toasts
+   retargets smoothly; the exit is faster than the entrance. */
+.ui-toast {
+  animation: ui-toast-in 280ms var(--ease-out) both;
+  transition: opacity var(--m-exit) var(--ease-in), translate var(--m-exit) var(--ease-in), scale var(--m-exit) var(--ease-in);
+}
+.ui-toast[data-leaving] { opacity: 0; translate: 16px 0; scale: 0.97; }
+
+/* ── Tabs: one indicator that slides between tabs ───────────────────────
+   1px wide and scaled to the tab's width, so the slide and the resize are
+   both a single composited transform. */
+.ui-tabs-list { position: relative; }
+.ui-tabs-indicator {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 1px;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left center;
+  pointer-events: none;
+}
+.ui-tabs-indicator[data-settled] { transition: transform 260ms var(--ease-standard), opacity var(--m-ui) var(--ease-out); }
+.ui-tab { transition: color var(--m-hover) var(--ease-out), background-color var(--m-ui) var(--ease-out), transform var(--m-press) var(--ease-out); }
+.ui-tab:hover { color: var(--ink) !important; }
+.ui-tab:active { transform: scale(var(--press-scale)); }
+.ui-tab-panel { animation: ui-fade-in var(--m-ui) var(--ease-out) both; }
+
+/* ── Cards ──────────────────────────────────────────────────────────── */
+.card.hover { transition: border-color var(--m-ui) var(--ease-out), background-color var(--m-ui) var(--ease-out), transform var(--m-hover) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .card.hover:hover { transform: translateY(var(--lift-y)); }
+}
+.card.hover:active { transform: scale(0.99); transition-duration: var(--m-press); }
+
+/* Clickable KPI tiles. */
+.ui-tile { transition: transform var(--m-hover) var(--ease-out), border-color var(--m-hover) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .ui-tile[data-clickable]:hover { transform: translateY(var(--lift-y)); border-color: var(--border-strong); }
+}
+.ui-tile[data-clickable]:active { transform: scale(var(--press-scale)); transition-duration: var(--m-press); }
+
+/* ── Stagger: children rise in sequence on mount ────────────────────────
+   Capped at eight steps so the last item never waits long. Decorative only:
+   nothing is blocked while it plays. */
+.ui-stagger > * { animation: ui-rise-in var(--m-enter) var(--ease-out) both; }
+.ui-stagger > :nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+.ui-stagger > :nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+.ui-stagger > :nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+.ui-stagger > :nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+.ui-stagger > :nth-child(6) { animation-delay: calc(var(--stagger) * 5); }
+.ui-stagger > :nth-child(7) { animation-delay: calc(var(--stagger) * 6); }
+.ui-stagger > :nth-child(n + 8) { animation-delay: calc(var(--stagger) * 7); }
+
+/* A single element arriving, optionally delayed by an inline --i index. */
+.ui-rise { animation: ui-rise-in var(--m-enter) var(--ease-out) both; animation-delay: calc(var(--i, 0) * var(--stagger)); }
+.ui-fade { animation: ui-fade-in var(--m-ui) var(--ease-out) both; }
+
+/* ── Kanban drag feedback ───────────────────────────────────────────────
+   The card left behind becomes a dashed slot; the card under the pointer is
+   lifted — scaled, tilted, shadowed. dnd-kit owns `transform`, so the lift
+   uses `scale`/`rotate`. */
+.pipeline-card { animation: ui-rise-in var(--m-enter) var(--ease-out) both; }
+.pipeline-card[data-drag-placeholder] {
+  opacity: 0.45;
+  border-style: dashed !important;
+  background: transparent !important;
+}
+.pipeline-card--overlay {
+  cursor: grabbing !important;
+  scale: var(--drag-scale);
+  rotate: var(--drag-tilt);
+  box-shadow: var(--shadow-lg);
+  border-color: var(--accent) !important;
+  animation: ui-card-pickup 180ms var(--ease-out) both;
+}
+@keyframes ui-card-pickup { from { scale: 1; rotate: 0deg; } }
+.pipeline-column-body {
+  transition: background-color var(--m-ui) var(--ease-out), outline-color var(--m-ui) var(--ease-out);
+  outline: 1px dashed transparent;
+  outline-offset: -4px;
+}
+.pipeline-column-body[data-over] { background: var(--accent-soft); outline-color: var(--thread-indigo); }
+.pipeline-column-count { display: inline-block; transition: transform var(--m-ui) var(--ease-spring); }
+.pipeline-column[data-over] .pipeline-column-count { transform: scale(1.15); }
+
+/* ── Accordion (native <details>) ───────────────────────────────────────
+   The body fades and rises in on open; the summary marker turns. */
+details[open] > :not(summary) { animation: ui-rise-in var(--m-ui) var(--ease-out) both; }
+details > summary { transition: color var(--m-hover) var(--ease-out); }
+.ui-chevron { display: inline-block; transition: transform var(--m-ui) var(--ease-out); }
+details[open] > summary .ui-chevron { transform: rotate(90deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pipeline-card--overlay { scale: 1; rotate: 0deg; }
+  .card.hover:hover, .ui-tile[data-clickable]:hover { transform: none; }
+}
+
+/* ── Reveal on scroll (RevealOnScroll + useInView) ──────────────────────
+   Hidden only once JavaScript has "armed" an element that started below the
+   fold; revealed when it intersects. */
+.ui-reveal {
+  transition: opacity 600ms var(--ease-reveal), translate 600ms var(--ease-reveal);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+.ui-reveal[data-armed]:not([data-revealed]) { opacity: 0; translate: 0 24px; }
+/* Already on screen at mount: a plain load entrance instead. */
+.ui-reveal:not([data-armed]) { animation: ui-rise-in var(--m-enter) var(--ease-out) both; animation-delay: var(--reveal-delay, 0ms); }
