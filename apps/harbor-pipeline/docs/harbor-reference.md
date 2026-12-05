@@ -42,9 +42,9 @@ Where the docs and the 0.25.0 source differ, the source wins, because 0.25.x is 
 | top level | `schema_version`, `task`, `metadata`, `verifier`, `agent`, `environment`, `solution`, `source`, `multi_step_reward_strategy` (`mean`/`final`), `steps`, `artifacts` | `schema_version = "1.4"` |
 | `[task]` | `name` (`org/name`, required if section present), `version`, `description`, `authors[] {name, email}`, `keywords[]` | `name = "jobmesh/<slug>"`, version, description, keywords, authors |
 | `[metadata]` | **free-form** table ("Arbitrary metadata provided by the task author"). `metadata.harbor.lint` is read by the linter | `repo`, `repo_url`, **`base_commit`** (40 chars), `release_tag`, `license`, `language`, `test_runner`, `category`, `difficulty`, `generator_mode`, `tags` |
-| `[verifier]` | `timeout_sec` (600), `env`, `user`, `environment_mode` (`shared` \| `separate`), `environment` (nested EnvironmentConfig), `collect[]`, `network_mode`, `allowed_hosts` | `timeout_sec = 600`, `environment_mode = "shared"` |
-| `[agent]` | `timeout_sec`, `user`, `network_mode`, `allowed_hosts` | `timeout_sec = 600` |
-| `[environment]` | `build_timeout_sec` (600), `docker_image`, `os` (`linux`/`windows`), `cpus`, `memory_mb`, `storage_mb`, `gpus`, `gpu_types`, `tpu`, `mcp_servers`, `env`, `skills_dir`, `healthcheck`, `workdir`, **`network_mode`** (default `public`), `allowed_hosts`, `allow_internet` (**deprecated**) | `network_mode = "public"`, `build_timeout_sec = 600`, `os = "linux"` |
+| `[verifier]` | `timeout_sec` (600), `env`, `user`, `environment_mode` (`shared` \| `separate`), `environment` (nested EnvironmentConfig), `collect[]`, `network_mode`, `allowed_hosts` | `timeout_sec = 900`, `environment_mode = "shared"`, `network_mode = "no-network"` |
+| `[agent]` | `timeout_sec`, `user`, `network_mode`, `allowed_hosts` | `timeout_sec = 1800` |
+| `[environment]` | `build_timeout_sec` (600), `docker_image`, `os` (`linux`/`windows`), `cpus`, `memory_mb`, `storage_mb`, `gpus`, `gpu_types`, `tpu`, `mcp_servers`, `env`, `skills_dir`, `healthcheck`, `workdir`, **`network_mode`** (default `public`), `allowed_hosts`, `allow_internet` (**deprecated**) | `network_mode = "public"` (image build and agent phase), `build_timeout_sec = 900`, `os = "linux"` |
 | `[solution]` | `env` | – |
 
 **`network_mode` values** (`NetworkMode` enum): `"no-network"`, `"public"`, `"allowlist"`.
@@ -139,8 +139,16 @@ Precedence: CLI flags > `task.toml` > `dataset.toml` > defaults. CLI: `harbor li
 
 ## Deviations
 
-How the current pipeline output (`tasks/*`, `packager.py`, `validator.py`) differs from Harbor's
-defaults or recommendations, and from the hackathon spec:
+How the pipeline output (`tasks/*`, `packager.py`, `validator.py`) differed from Harbor's
+defaults or recommendations, and from the hackathon spec, when first reviewed on 2026-12-05.
+
+**Status (2026-12-06):** items 1, 2, 3, 5 and 6 are fixed. Tasks declare
+`[metadata.harbor.lint] ignore = ["shared-verifier"]` and `harbor lint tasks/*` exits 0. The
+verifier runs with `network_mode = "no-network"`. Task images fetch only the base commit
+(`--depth 1`) and drop the remote. Host and image both pin pytest 8.4.1, and `requires-python`
+is `>=3.12`. If Docker trials crash because of the egress sidecar Harbor starts for non-public
+network modes, regenerate with `generate --overwrite --verifier-network public`. Items 4 and 7
+are unchanged by choice.
 
 | # | Deviation | Severity | Recommendation |
 | --- | --- | --- | --- |

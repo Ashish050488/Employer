@@ -1,8 +1,7 @@
 # Validation Evidence
 
 This page explains how to reproduce validation, where the evidence lives, and how to read it.
-Results quoted here come only from files committed in `evidence/`. Anything that needs a fresh run
-is marked **`[PLACEHOLDER: from run]`** and must be filled from real output, not invented.
+Results quoted here come only from files committed in `evidence/`, produced by real command runs.
 
 ---
 
@@ -119,11 +118,24 @@ From `evidence/evidence.md` (generated 2026-12-04T15:18Z, `harbor-docker`, 2 rep
 | `click-group-command-aliases` | routing | PASS | 0.0, 0.0 | 1.0, 1.0 |
 | `click-mutually-exclusive-options` | parsing | PASS | 0.0, 0.0 | 1.0, 1.0 |
 
-F2P counts per task: duration 5, mutually-exclusive 4, aliases 3 (from each `tests/fail_to_pass.json`).
-Each task has 60 P2P nodes.
+That first run used 3 tasks and a 60-test regression sample. It is superseded by the run below.
 
-Final run for the submission (5 tasks): **`[PLACEHOLDER: from run]`**: paste the `evidence.md`
-table, the `generated_at` timestamp, and the wall-clock time of `run-all`.
+**Current run** (`validate-20261205T184352Z-c2a744`, local-worktree mode, 2 trials per agent,
+4 parallel jobs, 503.75 s total trial time). Every task uses the **full 2,356-test**
+regression list:
+
+| Task | Category | Generator | Lint | nop rewards | oracle rewards | Feature tests (oracle) | Mean trial s |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `click-duration-param-type` | types | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 18.5 |
+| `click-envvar-file-values` | environment | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 21.9 |
+| `click-group-command-aliases` | routing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 3/3 | 27.1 |
+| `click-help-option-sections` | formatting | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 22.5 |
+| `click-mutually-exclusive-options` | parsing | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 17.8 |
+| `click-prompt-max-attempts` | termui | blueprint | PASS | 0.0, 0.0 | 1.0, 1.0 | 5/5 | 18.1 |
+
+Source: `evidence/evidence.md`, rebuilt from `evidence/runs.jsonl`. **Docker-mode validation of
+all six tasks still has to be rerun**: the Docker daemon was not available for this run (see
+section 3 for the commands).
 
 ---
 
@@ -141,8 +153,26 @@ kill rate (killed / total). A **surviving** mutant is a behaviour change the tes
 Either the instruction allows that behaviour (then the mutant is equivalent, so document it), or a
 test is missing an assertion (then strengthen the blueprint or test and regenerate).
 
-Results: **`[PLACEHOLDER: from run]`**: paste the per-task kill-rate table from
-`evidence/mutation-report.md` and list every surviving mutant with a one-line explanation.
+**Results** (`mutate-20261205T183922Z-326803`): overall kill rate **0.946 (158/167)**.
+
+| Task | Mutants | Killed | Survived | Kill rate |
+| --- | --- | --- | --- | --- |
+| `click-duration-param-type` | 40 | 38 | 2 | 0.95 |
+| `click-envvar-file-values` | 21 | 20 | 1 | 0.952 |
+| `click-group-command-aliases` | 30 | 30 | 0 | 1.0 |
+| `click-help-option-sections` | 12 | 12 | 0 | 1.0 |
+| `click-mutually-exclusive-options` | 32 | 28 | 4 | 0.875 |
+| `click-prompt-max-attempts` | 32 | 30 | 2 | 0.9375 |
+
+By operator: `delete-raise` 10/10, `flip-comparison` 34/34, `negate-condition` 42/42,
+`replace-return` 17/18, `flip-boolean` 21/26. Every surviving mutant is listed with its diff in
+`evidence/mutation-report.md`. Most are equivalent mutants: a `__repr__` return value,
+type-only overloads or annotations, and `or`/`and` flips in fallback code that tests cannot
+observe.
+
+Mutation testing also improved a task. The mutually-exclusive tests never referred to options
+by their kebab-case name, short flag or secondary flag, so mutants there survived. A test was
+added to the blueprint and the task regenerated, raising its kill rate from 0.656 to 0.875.
 
 ---
 
@@ -158,20 +188,25 @@ complete.
 | --- | --- | --- | --- | --- |
 | 1 | Gemini requests rejected or responses not parsed | API key passed as query parameter; model returned fenced or lenient JSON | `x-goog-api-key` header, `strip_json_fences`, `json.loads(strict=False)` (commit `9712a73`) | Code fix (once); automated afterwards |
 | 2 | Task scripts failing in Linux containers when generated on Windows | CRLF line endings | `packager._write_lf` writes every task file with `\n` | Code fix; automated |
-| 3 | Interactive tests unreliable in headless containers | `pager`, `editor`, `launch` tests need a TTY or external program | Excluded from P2P collection (`-k "not pager and not editor and not launch"`) | Automated |
+| 3 | Regression list too weak to catch damage | P2P was a 60-test sample that also excluded `pager`, `editor` and `launch` tests | P2P is now every test that passes at the base commit (2,356). Tests that skip on the collection host are left out | Automated |
 | 4 | LLM proposals rejected | Search block not found / tests pass on base / solution fails tests / novelty guard | Attempt discarded and retried (≤ 3 × count). `auto` mode tops up from blueprints | Automated |
 
 ### From the final run
 
 | # | Task | Symptom | Root cause | Fix | Manual? |
 | --- | --- | --- | --- | --- | --- |
-| | **`[PLACEHOLDER: from run]`** | | | | |
+| 1 | `click-envvar-file-values`, `click-help-option-sections` | oracle reward 0.0 on both trials (run `validate-20261205T181953Z-689336`) | Both reference solutions added keys to `Option.to_info_dict()`, which broke 6 upstream tests. The old 60-test sample would have missed this | Solutions fixed in `blueprints.py` and regenerated. The generator now runs the full regression suite on every candidate and rejects regressions automatically | Blueprint source fixed once; check automated |
+| 2 | `click-envvar-file-values` | Novelty guard rejected the feature as already upstream | The `_FILE` marker matched `STDIN_FILENO` in click's source (false positive) | Marker tightened; the rejection stays in `evidence/generation.jsonl` | Marker edited once |
+| 3 | `click-mutually-exclusive-options` | Mutation kill rate 0.656 | Tests did not cover kebab-case names, short flags or secondary flags | Test added to the blueprint (kill rate now 0.875) | Blueprint source edited once |
+| 4 | All tasks | `solve.sh` / `test.sh` checked out with CRLF line endings on Windows | Git `autocrlf` rewrote files on checkout | `.gitattributes` forces LF for the whole pipeline folder; files restored | Repository config, once |
 
-LLM acceptance statistics for the final run (attempts, accepted, rejected by reason):
-**`[PLACEHOLDER: from run]`** (count the `[warn] LLM task attempt N skipped:` lines or the
-`runs.jsonl` events).
+**LLM generation statistics:** no LLM run has been made for the submitted tasks: no model API
+key was set in the pipeline's environment. All six tasks are `generator_mode = "blueprint"`.
+The LLM path (schema validation, repair loop, forced test filename) is covered by unit tests
+with a mocked model. `evidence/generation.jsonl` records every generation attempt and novelty
+check.
 
 ### Manual edits to generated packages
 
-None should be needed. If any file under `tasks/` was hand-edited after generation, list it here
-with the reason: **`[PLACEHOLDER: confirm "none" or list]`**.
+None. No file under `tasks/` was edited by hand after generation. Every fix above was made in the
+generator or blueprint source, and the affected task was regenerated.

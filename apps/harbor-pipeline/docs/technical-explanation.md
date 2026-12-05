@@ -183,8 +183,10 @@ be fixed in the blueprint or flagged for an LLM task. See
 
 ### Current evidence
 
-`evidence/evidence.md` (Docker Harbor mode, 2 repeats) records 3/3 tasks lint-clean, nop =
-`0.0, 0.0`, and oracle = `1.0, 1.0` for each. Regenerate it with `make validate`. Every new run is
+`evidence/evidence.md` records 6/6 tasks lint-clean, with nop = `0.0, 0.0` and oracle =
+`1.0, 1.0` for each, against the full 2,356-test regression list (local-worktree mode, 2 repeats).
+Mutation testing kills 158 of 167 mutants (0.946). An earlier Docker Harbor run of the first 3
+tasks gave the same rewards. Docker validation of all six still has to be rerun. Regenerate it with `make validate`. Every new run is
 also appended to `evidence/runs.jsonl`.
 
 ---
