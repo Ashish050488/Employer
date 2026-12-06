@@ -120,7 +120,7 @@ Upstream checks are recorded in [upstream-novelty-check.md](upstream-novelty-che
 Command: `python -m harbor_pipeline run-all --count 8 --mode blueprint --local-only --repeat 2 --jobs 4`
 (validation run `validate-20261205T194739Z-458a84`, mutation run `mutate-20261205T194928Z-fceb1f`).
 Every task's feature tests failed on the base commit and passed with the reference solution, and
-every solution passed the full 2,356-test regression suite at generation time. `harbor lint tasks/*`
+every solution passed the full regression suite at generation time (2,356 tests then; 2,329 after the Linux portability fix). `harbor lint tasks/*`
 exits 0.
 
 | Task | Category | Feature tests before → after | nop | oracle | Kill rate before → after |

@@ -121,7 +121,7 @@ From `evidence/evidence.md` (generated 2026-12-04T15:18Z, `harbor-docker`, 2 rep
 That first run used 3 tasks and a 60-test regression sample. It is superseded by the run below.
 
 **Current run** (local-worktree mode, 2 trials per agent, 4 parallel jobs; the run ID and
-timings are in `evidence/evidence.md`). Every task uses the **full 2,356-test** regression list:
+timings are in `evidence/evidence.md`). Every task uses the **full 2,329-test** regression list:
 
 | Task | Category | Generator | Lint | nop rewards | oracle rewards | Feature tests (oracle) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -139,6 +139,32 @@ all eight tasks still has to be rerun**: the Docker daemon was not available for
 section 3 for the commands).
 
 ---
+
+<a id="linux-check"></a>
+## 4b. Linux check (stand-in for Docker)
+
+Harbor grades tasks in Linux containers. Docker was not available on the development machine, so
+every task was also graded on **Linux** (WSL Ubuntu, Python 3.12, pytest 8.4.1, the same pinned
+version as the task images). For each task and agent the check:
+
+1. extracted click at the task's `base_commit`;
+2. applied `solution/solution.patch` for `oracle`, and changed nothing for `nop`;
+3. ran the task's own `tests/grade.py` exactly as `tests/test.sh` does.
+
+| Task | nop: regression / features / reward | oracle: regression / features / reward |
+| --- | --- | --- |
+| `click-duration-param-type` | 2329 pass / 0 of 7 / **0.0** | 2329 pass / 7 of 7 / **1.0** |
+| `click-envvar-file-values` | 2329 pass / 0 of 6 / **0.0** | 2329 pass / 6 of 6 / **1.0** |
+| `click-group-command-aliases` | 2329 pass / 0 of 4 / **0.0** | 2329 pass / 4 of 4 / **1.0** |
+| `click-help-option-sections` | 2329 pass / 0 of 5 / **0.0** | 2329 pass / 5 of 5 / **1.0** |
+| `click-invoke-parameter-source` | 2329 pass / 0 of 6 / **0.0** | 2329 pass / 6 of 6 / **1.0** |
+| `click-mutually-exclusive-options` | 2329 pass / 0 of 7 / **0.0** | 2329 pass / 7 of 7 / **1.0** |
+| `click-prompt-max-attempts` | 2329 pass / 0 of 5 / **0.0** | 2329 pass / 5 of 5 / **1.0** |
+| `click-runner-terminal-size` | 2329 pass / 0 of 5 / **0.0** | 2329 pass / 5 of 5 / **1.0** |
+
+This check found failure case 6: the earlier list, collected on Windows, made pytest exit 4 on
+Linux. This is still not a Docker run. The official `harbor run` nop/oracle passes have to be rerun
+with Docker (section 1).
 
 ## 5. Mutation testing
 
@@ -194,7 +220,7 @@ complete.
 | --- | --- | --- | --- | --- |
 | 1 | Gemini requests rejected or responses not parsed | API key passed as query parameter; model returned fenced or lenient JSON | `x-goog-api-key` header, `strip_json_fences`, `json.loads(strict=False)` (commit `9712a73`) | Code fix (once); automated afterwards |
 | 2 | Task scripts failing in Linux containers when generated on Windows | CRLF line endings | `packager._write_lf` writes every task file with `\n` | Code fix; automated |
-| 3 | Regression list too weak to catch damage | P2P was a 60-test sample that also excluded `pager`, `editor` and `launch` tests | P2P is now every test that passes at the base commit (2,356). Tests that skip on the collection host are left out | Automated |
+| 3 | Regression list too weak to catch damage | P2P was a 60-test sample that also excluded `pager`, `editor` and `launch` tests | P2P is now every test that passes at the base commit and exists on Linux (2,329) | Automated |
 | 4 | LLM proposals rejected | Search block not found / tests pass on base / solution fails tests / novelty guard | Attempt discarded and retried (≤ 3 × count). `auto` mode tops up from blueprints | Automated |
 
 ### From the final run
@@ -206,6 +232,7 @@ complete.
 | 3 | `click-mutually-exclusive-options` | Mutation kill rate 0.656 | Tests did not cover kebab-case names, short flags or secondary flags | Test added to the blueprint (kill rate now 0.875) | Blueprint source edited once |
 | 4 | All tasks | `solve.sh` / `test.sh` checked out with CRLF line endings on Windows | Git `autocrlf` rewrote files on checkout | `.gitattributes` forces LF for the whole pipeline folder; files restored | Repository config, once |
 | 5 | `click-invoke-parameter-source`, `click-mutually-exclusive-options` | Two oracle trials crashed with `git worktree add ... exit status 128` (reward null) in run `validate-20261205T194051Z-8ad8c0` | The factory service on port 8000 started its own `validate` run at the same moment and used the same `.cache/verify-<slug>-<agent>-<n>` worktree paths | Rerun with no concurrent run (`validate-20261205T194739Z-458a84`): 32/32 trials as expected. Both runs stay in `runs.jsonl`. Next step: add the run ID to worktree names or take a cross-process lock | Rerun, no code change |
+| 6 | All tasks | None locally: every check passed on the Windows host | `pass_to_pass` was collected on Windows. 3 ids embed Windows paths and do not exist on Linux, so in Harbor's Linux containers pytest would exit 4 and **every nop and oracle reward would be 0.0**. Found by running the regression list on Linux (WSL) | Collection drops Windows-path ids and Windows-only tests when run off Linux (`is_portable_to_task_platform`, unit-tested); all tasks regenerated; verified on Linux (section 4b) | Code fix; automated |
 
 **LLM generation statistics:** no LLM run has been made for the submitted tasks: no model API
 key was set in the pipeline's environment. All eight tasks are `generator_mode = "blueprint"`.

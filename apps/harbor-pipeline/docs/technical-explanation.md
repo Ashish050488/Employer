@@ -112,9 +112,9 @@ bash scripts/docker-run.sh run-all                        # standardized pipelin
 
 ### Core assumptions
 
-- `pip install -e .` followed by `pytest` passes at the base commit. Our baseline measured 2,356
-  passing tests (see `config.py`). Tests matching `pager`, `editor` or `launch` are excluded from
-  baseline collection because they depend on an interactive terminal.
+- `pip install -e .` followed by `pytest` passes at the base commit. Every passing test is kept as
+  a regression test (2,356 on the Windows host). Windows-path ids and Windows-only tests are
+  dropped when collecting off Linux, leaving 2,329, all of which pass on Linux.
 - The task container (`python:3.12-slim` plus `git`, `pytest==8.4.1`) matches the conditions
   `grade.py` expects: repository at `/app`, tests uploaded to `/tests`, rewards written to
   `/logs/verifier/`.
@@ -184,7 +184,9 @@ be fixed in the blueprint or flagged for an LLM task. See
 ### Current evidence
 
 `evidence/evidence.md` records 8/8 tasks lint-clean, with nop = `0.0, 0.0` and oracle =
-`1.0, 1.0` for each, against the full 2,356-test regression list (local-worktree mode, 2 repeats).
+`1.0, 1.0` for each, against the full 2,329-test regression list (local-worktree mode, 2 repeats).
+The same nop/oracle grading was repeated on Linux with each task's own grader (see
+[validation-evidence.md](validation-evidence.md#linux-check)).
 Mutation testing kills 199 of 209 mutants (0.952). An earlier Docker Harbor run of the first 3
 tasks gave the same rewards. Docker validation of all eight still has to be rerun. Regenerate it with `make validate`. Every new run is
 also appended to `evidence/runs.jsonl`.
@@ -337,10 +339,10 @@ The sample tasks committed in `tasks/` were produced in **blueprint** mode (`gen
 
 | Limitation | Effect | Mitigation / status |
 | --- | --- | --- |
-| **Shared verifier.** Tasks use `verifier.environment_mode = "shared"`. Harbor's default lint rule `shared-verifier` flags this, and the pipeline removes that rule from its in-process lint. | `harbor lint tasks/*/` (Harbor CLI with default rules) reports one `shared-verifier` finding per task. The agent could in principle tamper with `/app/tests` or the Python environment before grading. | Shared mode is needed because the verifier must see the agent's edits in `/app`. A separate verifier does not inherit them unless `/app` is exported as an artifact. Recommended fix: add `[metadata.harbor.lint] ignore = ["shared-verifier"]` to `task.toml` so the Harbor CLI agrees with the pipeline, or move to a separate verifier with `/app` as an artifact. See [harbor-reference.md](harbor-reference.md#deviations). |
-| **P2P is a sample** (at most 60 of about 2,356 tests) | A regression outside the sample is not penalised | Sampled evenly across files. Raising `max_regression_tests` trades grading time for coverage. |
-| `network_mode = "public"` for the environment | Agent and verifier containers have internet access, though no test needs it | Tests make no network calls. Setting `[verifier] network_mode = "no-network"` is a safe hardening. Agents that call model APIs need network during the agent phase. |
-| Task image runs `git clone` of the **whole** click repo, then checks out the base | `.git` in `/app` contains history *after* 8.5.1 (`git log --all`) | No sample feature exists upstream, so nothing leaks today. Recommended: clone with `--depth 1` at the tag, or delete future refs, to rule out contamination for future LLM-proposed features. |
+| **Shared verifier.** Tasks use `verifier.environment_mode = "shared"`, so the verifier grades the agent's edits in `/app`. | Harbor's default `shared-verifier` lint rule would flag this | **Resolved:** each task declares `[metadata.harbor.lint] ignore = ["shared-verifier"]`; `harbor lint tasks/*` exits 0. |
+| **P2P collected on the host OS.** The regression list is collected where the pipeline runs (Windows here), but tasks run on Linux | Ids that embed Windows paths do not exist on Linux: pytest exits 4 and every reward becomes 0.0 | **Resolved:** off-Linux collection drops Windows-path ids and Windows-only tests (27 of 2,356; 2,329 kept). Verified on Linux, see [validation-evidence.md](validation-evidence.md). Collecting inside the task image would remove the heuristic. |
+| Agent phase has network access | Agents that call model APIs need it | The verifier runs with `network_mode = "no-network"`; no test needs the network. |
+| Contamination from upstream history | An agent could read commits after 8.5.1 | **Resolved:** the task image fetches only the base commit (`--depth 1`) and removes the remote. |
 | pytest versions differ: pipeline host (venv, `pytest 9.x`) vs task image (`pytest==8.4.1`) | Parametrised node IDs could in theory format differently | Harbor validation runs inside the task image, so the evidence uses the image's pytest. |
 | Novelty uses lexical Jaccard similarity | Two tasks can have different wording but the same behaviour, or similar wording but different behaviour | The category requirement, the slug list in the prompt, and the manual upstream check back it up. Embedding similarity would be the next step. |
 | LLM mode acceptance rate | Many LLM proposals fail (edits don't match, tests pass on base, solution fails tests) and are retried up to `3 × count` times | Failed attempts are logged as `[warn] LLM task attempt N skipped: ...`. In `auto` mode, blueprints fill the gap. |
