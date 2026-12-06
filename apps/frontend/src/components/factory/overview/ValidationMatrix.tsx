@@ -3,14 +3,30 @@
 import { CheckCircle2, CircleDashed, XCircle } from 'lucide-react';
 import type { FactoryEvidenceSummary } from '@/types/factory';
 
-interface Check { label: string; detail: string; isPassing: boolean | null }
+interface Check { label: string; detail: string; isPassing: boolean | null; unknownLabel?: string }
+
+const DOCKER_EXECUTION_MODE = 'harbor-docker';
+
+/** Evidence from a local run is not a failed Docker check: Docker simply has not run yet. */
+function buildDockerCheck(summary: FactoryEvidenceSummary | null): Check {
+  const executionMode = summary?.executionMode;
+  if (executionMode === DOCKER_EXECUTION_MODE) {
+    return { label: 'Docker execution', detail: 'Validated by harbor run inside Docker.', isPassing: true };
+  }
+  return {
+    label: 'Docker execution',
+    detail: executionMode ? `Not yet run in Docker (latest evidence: ${executionMode}).` : 'Execution environment',
+    isPassing: null,
+    unknownLabel: 'Pending',
+  };
+}
 
 function buildChecks(summary: FactoryEvidenceSummary | null): Check[] {
   return [
     { label: 'nop agent scores 0.0', detail: 'An agent that changes nothing must fail every task.', isPassing: summary?.allNopZero ?? null },
     { label: 'oracle agent scores 1.0', detail: 'The reference patch must pass every task.', isPassing: summary?.allOracleOne ?? null },
     { label: 'Harbor lint', detail: 'Task format and metadata checks.', isPassing: summary?.allLintPassed ?? null },
-    { label: 'Docker execution', detail: summary?.executionMode ?? 'Execution environment', isPassing: summary?.dockerAvailable ?? null },
+    buildDockerCheck(summary),
   ];
 }
 
@@ -29,7 +45,7 @@ export default function ValidationMatrix({ summary }: { summary: FactoryEvidence
               <div className="fx-muted" style={{ fontSize: 'var(--fx-text-sm)' }}>{check.detail}</div>
             </div>
             <span className="fx-badge" data-tone={check.isPassing === null ? undefined : check.isPassing ? 'success' : 'danger'}>
-              {check.isPassing === null ? 'Unknown' : check.isPassing ? 'Pass' : 'Fail'}
+              {check.isPassing === null ? (check.unknownLabel ?? 'Unknown') : check.isPassing ? 'Pass' : 'Fail'}
             </span>
           </li>
         ))}
