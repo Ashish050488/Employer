@@ -166,6 +166,14 @@ This check found failure case 6: the earlier list, collected on Windows, made py
 Linux. This is still not a Docker run. The official `harbor run` nop/oracle passes have to be rerun
 with Docker (section 1).
 
+## 4c. Fresh-clone repeatability check
+
+On 2026-12-06 the pushed branch was cloned into an empty folder and run from nothing (including
+a new download of click): the unit tests passed, and
+`run-all --mode blueprint --local-only --repeat 1 --skip-mutate` exited 0 with all 8 tasks at
+nop 0.0 and oracle 1.0. `git status` afterwards showed **no change under `tasks/`**: the
+regenerated packages were byte-identical to the committed ones. Only the evidence logs changed.
+
 ## 5. Mutation testing
 
 **Why:** nop = 0.0 and oracle = 1.0 show the tests fail without the feature and pass with the
