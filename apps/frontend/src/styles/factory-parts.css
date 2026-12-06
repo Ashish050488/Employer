@@ -90,8 +90,9 @@
 .fx-diff-line[data-kind='remove'] .fx-diff-sign { color: var(--fx-danger); }
 .fx-diff-file { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 12px; font-family: var(--fx-mono); font-size: var(--fx-text-xs); background: var(--fx-panel-2); border-bottom: 1px solid var(--fx-border); cursor: pointer; list-style: none; }
 .fx-diff-file::-webkit-details-marker { display: none; }
-.tok-keyword { color: #8B5CF6; } .tok-string { color: #0E7490; } .tok-comment { color: var(--fx-text-3); font-style: italic; }
-.tok-number { color: #C2410C; } .tok-builtin { color: #2563EB; } .tok-decorator { color: #A16207; }
+/* Light token hues are ≥4.5:1 on the sunken code ground and on the add/remove tints. */
+.tok-keyword { color: #6D28D9; } .tok-string { color: #0E6680; } .tok-comment { color: var(--fx-text-2); font-style: italic; }
+.tok-number { color: #9A3412; } .tok-builtin { color: #1D4ED8; } .tok-decorator { color: #774203; }
 :root[data-theme='dark'] .tok-keyword { color: #C4B5FD; } :root[data-theme='dark'] .tok-string { color: #67E8F9; }
 :root[data-theme='dark'] .tok-number { color: #FDBA74; } :root[data-theme='dark'] .tok-builtin { color: #93C5FD; } :root[data-theme='dark'] .tok-decorator { color: #FDE68A; }
 
