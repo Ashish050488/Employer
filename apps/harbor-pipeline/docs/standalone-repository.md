@@ -1,9 +1,10 @@
 # Extracting a Standalone Repository
 
-The spec asks for a "clean repository containing complete setup and execution instructions". The
-pipeline currently lives in `apps/harbor-pipeline/` inside an unrelated monorepo. Everything it
-needs is inside that folder (source, tasks, evidence, docs, Dockerfile, scripts), so it can be split
-out with its git history intact.
+The spec asks for a "clean repository containing complete setup and execution instructions". On the
+`feat/task-factory-product` branch the repository already holds only the Task Factory: the pipeline
+(`apps/harbor-pipeline/`) and its dashboard (`apps/frontend/`). The unrelated JobMesh app was
+removed. If you want to submit the pipeline alone, everything it needs is inside its folder
+(source, tasks, evidence, docs, Dockerfile, scripts), so it can be split out with its history.
 
 ## Option A: `git subtree split` (keeps history)
 
@@ -52,8 +53,7 @@ cd ../harbor-click-task-factory && git init -b main && git add -A && git commit 
    licence in each `task.toml`.
 3. **Fix monorepo-relative references.** The README's links to the web view
    (`apps/frontend`, route `/harbor`) point outside this folder. Either drop them or note that the
-   dashboard lives in the original monorepo. `task.toml` `authors` / `name` prefixes (`jobmesh/`)
-   can stay or be renamed in `packager.build_task_toml`.
+   dashboard lives in the original repository. Task packages are already named `task-factory/<slug>`.
 4. **Check from a fresh clone:**
 
    ```bash

@@ -6,7 +6,7 @@ PYTHON ?= $(if $(wildcard $(VENV)/bin/python),$(VENV)/bin/python,python3)
 HARBOR ?= $(if $(wildcard $(VENV)/bin/harbor),$(VENV)/bin/harbor,harbor)
 PIPE    = PYTHONPATH=src $(PYTHON) -m harbor_pipeline
 
-COUNT  ?= 5
+COUNT  ?= 8
 MODE   ?= auto
 REPEAT ?= 2
 JOBS   ?= 1

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end factory run: init-base -> generate -> validate (nop/oracle via Harbor) -> mutate -> status.
 # Usage: scripts/run-all.sh
-# Env:   COUNT=5          number of tasks to generate
+# Env:   COUNT=8          number of tasks to generate (8 = every blueprint)
 #        MODE=auto        auto | llm | blueprint
 #        REPEAT=2         nop/oracle trials per task
 #        JOBS=1           parallel validation workers (if the CLI supports --jobs)
@@ -12,7 +12,7 @@ set -euo pipefail
 PIPELINE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$PIPELINE_ROOT"
 
-COUNT="${COUNT:-5}"
+COUNT="${COUNT:-8}"
 MODE="${MODE:-auto}"
 REPEAT="${REPEAT:-2}"
 JOBS="${JOBS:-1}"

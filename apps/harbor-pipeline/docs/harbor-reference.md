@@ -40,7 +40,7 @@ Where the docs and the 0.25.0 source differ, the source wins, because 0.25.x is 
 | Section | Fields (0.25.0) | Used by this pipeline |
 | --- | --- | --- |
 | top level | `schema_version`, `task`, `metadata`, `verifier`, `agent`, `environment`, `solution`, `source`, `multi_step_reward_strategy` (`mean`/`final`), `steps`, `artifacts` | `schema_version = "1.4"` |
-| `[task]` | `name` (`org/name`, required if section present), `version`, `description`, `authors[] {name, email}`, `keywords[]` | `name = "jobmesh/<slug>"`, version, description, keywords, authors |
+| `[task]` | `name` (`org/name`, required if section present), `version`, `description`, `authors[] {name, email}`, `keywords[]` | `name = "task-factory/<slug>"`, version, description, keywords, `authors = [{name = "Task Factory Pipeline"}]` |
 | `[metadata]` | **free-form** table ("Arbitrary metadata provided by the task author"). `metadata.harbor.lint` is read by the linter | `repo`, `repo_url`, **`base_commit`** (40 chars), `release_tag`, `license`, `language`, `test_runner`, `category`, `difficulty`, `generator_mode`, `tags` |
 | `[verifier]` | `timeout_sec` (600), `env`, `user`, `environment_mode` (`shared` \| `separate`), `environment` (nested EnvironmentConfig), `collect[]`, `network_mode`, `allowed_hosts` | `timeout_sec = 900`, `environment_mode = "shared"`, `network_mode = "no-network"` |
 | `[agent]` | `timeout_sec`, `user`, `network_mode`, `allowed_hosts` | `timeout_sec = 1800` |

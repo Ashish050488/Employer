@@ -17,13 +17,15 @@ from .config import (
     VERIFIER_NETWORK_MODE,
     to_pipeline_relative,
 )
+from .blueprints import BLUEPRINTS
 from .llm_client import resolve_llm_config
 from .mutation import DEFAULT_MAX_MUTANTS_PER_TASK, mutate_tasks
 from .repo_manager import ensure_base_repo
 from .task_generator import GenerationSummary, generate_tasks
 from .validator import docker_available, validate_tasks
 
-DEFAULT_TASK_COUNT = 6
+# The default run reproduces the full submitted task set: one task per blueprint.
+DEFAULT_TASK_COUNT = len(BLUEPRINTS)
 
 
 def add_generate_arguments(parser: argparse.ArgumentParser) -> None:

@@ -55,7 +55,7 @@ Individual steps:
 
 ```bash
 python -m harbor_pipeline init-base                         # clone + verify base commit
-python -m harbor_pipeline generate --count 5 --mode auto    # auto | llm | blueprint
+python -m harbor_pipeline generate --count 8 --mode auto    # auto | llm | blueprint
 python -m harbor_pipeline validate --repeat 2 --docker      # Harbor lint + nop/oracle in Docker
 python -m harbor_pipeline validate --repeat 2 --local-only  # same grading in git worktrees, no Docker
 python -m harbor_pipeline mutate                            # mutation testing -> evidence/mutation-report.{json,md}
@@ -139,7 +139,7 @@ py -3.12 -m venv .venv
 
 $env:PYTHONPATH = "src"
 .\.venv\Scripts\python -m harbor_pipeline init-base
-.\.venv\Scripts\python -m harbor_pipeline generate --count 5 --mode auto
+.\.venv\Scripts\python -m harbor_pipeline generate --count 8 --mode auto
 .\.venv\Scripts\python -m harbor_pipeline validate --repeat 2 --docker
 .\.venv\Scripts\python -m harbor_pipeline mutate
 .\.venv\Scripts\python -m harbor_pipeline status
