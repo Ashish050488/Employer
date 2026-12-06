@@ -90,13 +90,20 @@ class LLMClient:
                 return self._call_openai(api_key, system_prompt, user_prompt, temperature)
             except httpx.HTTPStatusError as exc:
                 last_error = exc
-                if exc.response.status_code in (429, 500, 502, 503, 504):
+                # 401/403 mean this key is rejected (revoked, suspended project): try the next key.
+                if exc.response.status_code in (401, 403, 429, 500, 502, 503, 504):
                     continue
                 raise
             except httpx.HTTPError as exc:
                 last_error = exc
                 continue
 
+        if isinstance(last_error, httpx.HTTPStatusError) and last_error.response.status_code in (401, 403):
+            raise RuntimeError(
+                f"The {self.config.provider} API rejected every configured key "
+                f"({last_error.response.status_code}). Check that the key is valid and its "
+                "project is active, or set a different key in .env."
+            )
         raise RuntimeError(f"All LLM API attempts failed: {last_error}")
 
     def generate_json(
