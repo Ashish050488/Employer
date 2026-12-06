@@ -643,3 +643,26 @@ def test_worktree_paths_are_unique_per_process(tmp_path: Path):
         env={**__import__("os").environ, "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")},
     ).stdout.strip()
     assert other_process_name != this_process_path.name
+
+
+def test_regression_ids_collected_on_windows_must_exist_on_linux():
+    """Task containers run Linux. Windows-path parametrized ids do not exist there (pytest exits 4
+    and every reward becomes 0.0); Windows-only tests merely skip there."""
+    from harbor_pipeline.repo_manager import is_portable_to_task_platform
+
+    # Raw strings hold the node ids exactly as pytest prints them: it escapes a literal backslash
+    # in a parameter as two backslashes, while ANSI escapes keep a single one.
+    windows_path_id = r"tests/test_utils/test__detect_program_name.py::test_detect_program_name[example\\__main__.py-example-python -m example]"
+    windows_only_id = "tests/test_termui.py::test_getchar_windows[True-h]"
+    portable_id = "tests/test_options.py::test_envvar_string_flag_value[ bar - bar - bar ]"
+    escaped_newline_id = r"tests/test_options.py::test_dual_options_custom_type_sentinel_flag_value[args5-x\\n-EnumSentinel.FALSY_SENTINEL]"
+    ansi_id = r"tests/test_compat.py::test_strip_ansi_mixed_content[\x1b[31mred\x1b[0m]"
+
+    assert not is_portable_to_task_platform(windows_path_id, "windows")
+    assert not is_portable_to_task_platform(windows_only_id, "windows")
+    assert is_portable_to_task_platform(portable_id, "windows")
+    assert is_portable_to_task_platform(escaped_newline_id, "windows")
+    assert is_portable_to_task_platform(ansi_id, "windows")
+    # Collected on Linux itself, nothing is filtered.
+    assert is_portable_to_task_platform(windows_path_id, "linux")
+    assert is_portable_to_task_platform(windows_only_id, "linux")

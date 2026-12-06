@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -184,6 +185,30 @@ def installed_pytest_version(python_executable: str) -> str:
     return process.stdout.strip()
 
 
+# Task containers run Linux (task.toml `os = "linux"`), whatever the host that collected the list.
+TASK_PLATFORM = "linux"
+# A Windows path inside a parameter id, e.g. `example\\__main__.py`: pytest escapes the literal
+# backslash as two backslashes, followed by a file name with a short lower-case extension. ANSI ids such as
+# `\x1b[0m` contain a single backslash and are identical on Linux, so they stay in the list.
+_ESCAPED_WINDOWS_PATH_PATTERN = re.compile(r"\\\\[\w.-]+\.[a-z]{1,4}\b")
+_WINDOWS_ONLY_TEST_MARKER = "windows"
+
+
+def is_portable_to_task_platform(node_id: str, host_system: str) -> bool:
+    """Return True if a node id collected on ``host_system`` is a real, running test on Linux.
+
+    Parametrized ids that embed Windows paths are generated differently on Linux, so pytest
+    reports them "not found" and exits 4, which fails the whole regression run. Tests named for
+    Windows only skip on Linux, so they guard nothing there.
+    """
+    if host_system == TASK_PLATFORM:
+        return True
+    if _ESCAPED_WINDOWS_PATH_PATTERN.search(node_id):
+        return False
+    test_name = node_id.split("::")[-1].split("[", 1)[0].lower()
+    return _WINDOWS_ONLY_TEST_MARKER not in test_name
+
+
 def collect_passing_regression_tests(
     repo_dir: Path,
     python_executable: str,
@@ -236,14 +261,26 @@ def collect_passing_regression_tests(
     if not passed_node_ids:
         raise RuntimeError("No passing baseline pytest node IDs were collected.")
 
-    kept = [
-        node_id
-        for node_id in passed_node_ids
-        if not any(pattern in node_id for pattern in active_exclusions)
-    ]
+    host_system = platform.system().lower()
+    kept: list[str] = []
+    platform_excluded_count = 0
+    for node_id in passed_node_ids:
+        if any(pattern in node_id for pattern in active_exclusions):
+            continue
+        if not is_portable_to_task_platform(node_id, host_system):
+            platform_excluded_count += 1
+            continue
+        kept.append(node_id)
+    excluded = dict(active_exclusions)
+    if platform_excluded_count:
+        excluded[f"{platform_excluded_count} host-only tests"] = (
+            f"collected on {host_system}; tasks run on {TASK_PLATFORM}. Node ids with Windows path "
+            "separators do not exist there (pytest exits 4, zeroing every reward) and Windows-only "
+            "tests only skip there"
+        )
     return RegressionCollection(
         node_ids=kept,
-        excluded=dict(active_exclusions),
+        excluded=excluded,
         python_version=platform.python_version(),
         pytest_version=pytest_version,
         platform_name=f"{platform.system().lower()}-{platform.machine().lower()}",
