@@ -16,7 +16,7 @@ TASK   ?= click-duration-param-type
 JOBS_FLAG = $(if $(filter-out 1,$(JOBS)),--jobs $(JOBS))
 
 .DEFAULT_GOAL := help
-.PHONY: help setup init-base generate validate validate-local mutate run-all status test lint \
+.PHONY: help setup init-base generate validate validate-local mutate run-all status test lint serve load-test \
         harbor-nop harbor-oracle docker-build docker-run docker-status clean
 
 help: ## Show this help
@@ -51,6 +51,12 @@ test: ## Unit tests for the pipeline itself
 
 lint: ## Harbor's own linter over every task package (default rules)
 	$(HARBOR) lint tasks/*/
+
+serve: ## Start the factory HTTP service on 127.0.0.1:8000 (docs at /docs)
+	PYTHONPATH=src $(PYTHON) -m harbor_pipeline.service
+
+load-test: ## Locust load test of the service at 100, 250 and 500 users
+	PYTHONPATH=src $(PYTHON) load-tests/run_load_test.py --label local --users 100 250 500 --duration-seconds 150
 
 harbor-nop: ## Raw Harbor nop pass for TASK (expect reward 0.0)
 	$(HARBOR) run -p tasks/$(TASK) -a nop -k 1 -o jobs/manual-$(TASK)-nop --no-delete -y

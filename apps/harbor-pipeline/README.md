@@ -87,6 +87,8 @@ harbor lint tasks/*/                                                            
 | `make harbor-nop TASK=<slug>` / `make harbor-oracle TASK=<slug>` | Raw `harbor run` for one task |
 | `make docker-build` / `make docker-run` / `make docker-status` | Run inside the pipeline image |
 | `make clean` | Delete `jobs/` and `.cache/` (keeps `tasks/` and `evidence/`) |
+| `make serve` | Start the factory HTTP service on http://127.0.0.1:8000 (API docs at `/docs`) |
+| `make load-test` | 100 / 250 / 500-user Locust run against the service (fake pipeline, so it measures the service) |
 
 ---
 
@@ -149,6 +151,25 @@ $env:PYTHONPATH = "src"
 
 Task files are always written with LF line endings, so the bash scripts inside the task containers
 work on Windows hosts too.
+
+---
+
+## Factory service and dashboard
+
+The pipeline is also exposed as an HTTP service, so people can browse tasks, start runs and watch
+them live from the web dashboard (`apps/frontend`, route `/factory`).
+
+```bash
+make serve                         # http://127.0.0.1:8000, OpenAPI docs at /docs
+cd ../frontend && pnpm dev         # dashboard on http://localhost:3001/factory
+```
+
+- Set `FACTORY_API_TOKEN` on both the service and the dashboard server before anyone else can
+  reach them. The dashboard sends write requests through a server-side route, so the token never
+  reaches the browser.
+- Settings, API reference and known limitations: [src/harbor_pipeline/service/README.md](src/harbor_pipeline/service/README.md).
+- Load test (500 concurrent users: 0% errors, p95 5 ms): [load-tests/results/load-test-report.md](load-tests/results/load-test-report.md).
+- Security review of the dashboard and service, made with the REA tool: [docs/security-release-audit.md](docs/security-release-audit.md).
 
 ---
 
