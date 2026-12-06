@@ -78,6 +78,7 @@ export default function TaskFilters({ categories }: { categories: string[] }) {
             role="radio"
             aria-checked={activeCategory === category}
             className="fx-segment"
+            data-category={category || undefined}
             onClick={() => updateQuery({ category })}
           >
             {category || 'All'}

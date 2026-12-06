@@ -3,7 +3,7 @@
 import type { FactoryRunStatus } from '@/types/factory';
 
 const TONE_BY_STATUS: Record<FactoryRunStatus, string | undefined> = {
-  queued: undefined, running: 'accent', succeeded: 'success', failed: 'danger', cancelled: 'warning',
+  queued: 'pending', running: 'accent', succeeded: 'success', failed: 'danger', cancelled: 'warning',
 };
 const LABEL_BY_STATUS: Record<FactoryRunStatus, string> = {
   queued: 'Queued', running: 'Running', succeeded: 'Succeeded', failed: 'Failed', cancelled: 'Cancelled',

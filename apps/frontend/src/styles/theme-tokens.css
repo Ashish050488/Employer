@@ -289,3 +289,60 @@
 @media (min-width: 768px) {
   :root { --page-padding-x: 24px; --page-padding-y: 24px; }
 }
+
+/* ── Task Factory colour system ───────────────────────────────────────────
+   Defined once here; every factory surface reads these names.
+   - Brand: the indigo accent plus a gradient (indigo → violet) for primary
+     actions and the brand mark. White text on it is 6.29:1 → 5.70:1.
+   - Category: eight hues, one per task category. Each is ≥4.5:1 as text on
+     the surface and on its own 12% (light) / 16% (dark) tint, so a category
+     chip is readable in both themes. Used on chips, card stripes, catalog
+     filters and the overview category chart.
+   - Status: pass / fail / pending / running / cancelled, used by reward
+     chips, the validation matrix, run badges and log levels. ─────────── */
+:root {
+  --brand: #4F46E5;
+  --brand-strong: #7C3AED;
+  --brand-gradient: linear-gradient(135deg, #4F46E5 0%, #6D3FEA 55%, #7C3AED 100%);
+  --brand-glow: rgba(79, 70, 229, 0.22);
+  --brand-wash: rgba(79, 70, 229, 0.07);
+  --category-tint: 12%;
+  --category-types: #1D4ED8;
+  --category-parsing: #6D28D9;
+  --category-routing: #0E6680;
+  --category-formatting: #BE185D;
+  --category-termui: #8F5208;
+  --category-environment: #04704F;
+  --category-testing: #B03A0A;
+  --category-context: #456F0E;
+  --status-pass: #16723A;
+  --status-fail: #B91C1C;
+  --status-pending: #5C5B60;
+  --status-running: #4F46E5;
+  --status-cancelled: #9A4A0A;
+  --surface-shadow: 0 1px 2px rgba(24, 22, 60, 0.04), 0 4px 14px -6px rgba(40, 36, 110, 0.10);
+  --surface-shadow-hover: 0 2px 4px rgba(24, 22, 60, 0.05), 0 14px 32px -12px rgba(40, 36, 110, 0.22);
+}
+:root[data-theme="dark"] {
+  --brand: #8B95F2;
+  --brand-strong: #B69CFF;
+  --brand-gradient: linear-gradient(135deg, #4F46E5 0%, #6D3FEA 55%, #7C3AED 100%);
+  --brand-glow: rgba(99, 102, 241, 0.34);
+  --brand-wash: rgba(129, 140, 248, 0.09);
+  --category-tint: 16%;
+  --category-types: #7AA7FF;
+  --category-parsing: #B69CFF;
+  --category-routing: #4FC8E3;
+  --category-formatting: #F38DC4;
+  --category-termui: #F0B44C;
+  --category-environment: #4ED6A0;
+  --category-testing: #FF9B66;
+  --category-context: #A9D352;
+  --status-pass: #4ADE80;
+  --status-fail: #F87171;
+  --status-pending: #A1A1AA;
+  --status-running: #8B95F2;
+  --status-cancelled: #FBBF24;
+  --surface-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px -8px rgba(0, 0, 0, 0.5);
+  --surface-shadow-hover: 0 2px 4px rgba(0, 0, 0, 0.45), 0 16px 36px -14px rgba(0, 0, 0, 0.7);
+}

@@ -55,7 +55,7 @@ export default async function FactoryTaskDetailPage({ params }: { params: Params
       </Link>
       <FactoryPageHeader
         eyebrow={<span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap' }}>
-          <span className="fx-badge" data-tone="accent">{task.category}</span>
+          <span className="fx-badge" data-category={task.category}>{task.category}</span>
           <span className="fx-badge">{task.difficulty}</span>
           <span className="fx-badge">{task.generatorMode}</span>
         </span>}

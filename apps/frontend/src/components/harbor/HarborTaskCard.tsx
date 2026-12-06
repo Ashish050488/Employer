@@ -57,7 +57,7 @@ export default function HarborTaskCard({ task, index }: { task: HarborLoadedTask
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span className="hm-mono text-xs text-zinc-500">{String(index + 1).padStart(2, '0')}</span>
-            <span className="harbor-chip hm-mono">{category} · {difficulty}</span>
+            <span className="harbor-chip hm-mono" data-category={category}>{category} · {difficulty}</span>
             <GeneratorBadge mode={metadata.generatorMode} />
             {metadata.releaseTag && <span className="harbor-chip hm-mono">click {metadata.releaseTag}</span>}
           </div>

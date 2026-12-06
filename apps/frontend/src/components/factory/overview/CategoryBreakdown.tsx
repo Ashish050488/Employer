@@ -15,10 +15,12 @@ export default function CategoryBreakdown({ tasks }: { tasks: FactoryTaskSummary
       <div className="fx-card-body" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         {rows.length === 0 && <p className="fx-muted" style={{ margin: 0 }}>No tasks yet.</p>}
         {rows.map(([category, count], index) => (
-          <Link key={category} href={`/factory/tasks?category=${encodeURIComponent(category)}`} className="fx-row-link" style={{ display: 'grid', gridTemplateColumns: '96px 1fr 28px', alignItems: 'center', gap: 10 }}>
-            <span className="fx-mono" style={{ fontSize: 'var(--fx-text-sm)' }}>{category}</span>
+          <Link key={category} href={`/factory/tasks?category=${encodeURIComponent(category)}`} className="fx-row-link" data-category={category} style={{ display: 'grid', gridTemplateColumns: '112px 1fr 28px', alignItems: 'center', gap: 10 }}>
+            <span className="fx-mono" style={{ fontSize: 'var(--fx-text-sm)', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+              <span className="fx-dot" style={{ color: 'var(--cat)' }} aria-hidden />{category}
+            </span>
             <span className="fx-progress" aria-hidden>
-              <span className="fx-progress-fill fx-bar-draw" style={{ display: 'block', transform: `scaleX(${count / maximum})`, '--i': index } as CSSProperties} />
+              <span className="fx-progress-fill fx-bar-draw" data-category={category} style={{ display: 'block', transform: `scaleX(${count / maximum})`, '--i': index } as CSSProperties} />
             </span>
             <span className="fx-mono fx-muted" style={{ textAlign: 'right' }}>{count}</span>
           </Link>

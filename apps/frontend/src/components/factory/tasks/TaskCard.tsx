@@ -13,9 +13,9 @@ function TaskCard({ task }: { task: FactoryTaskSummary }) {
   const validation = task.latestValidation;
   const isLlm = task.generatorMode.toLowerCase() === 'llm';
   return (
-    <Link href={`/factory/tasks/${encodeURIComponent(task.taskSlug)}`} className="fx-card fx-card-link" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
+    <Link href={`/factory/tasks/${encodeURIComponent(task.taskSlug)}`} className="fx-card fx-card-link" data-category={task.category} style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10, height: '100%' }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-        <span className="fx-badge" data-tone="accent">{task.category}</span>
+        <span className="fx-badge" data-category={task.category}>{task.category}</span>
         <span className="fx-badge">{task.difficulty}</span>
         <span className="fx-badge">{isLlm ? <Bot size={11} aria-hidden /> : <Cpu size={11} aria-hidden />}{task.generatorMode}</span>
       </div>

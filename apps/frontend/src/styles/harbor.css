@@ -50,6 +50,8 @@
   transition: border-color var(--m-hover) var(--ease-out), background-color var(--m-hover) var(--ease-out);
 }
 .harbor-chip:hover { border-color: var(--border-strong); background: rgba(255, 255, 255, 0.05); }
+/* The category chip takes its hue from the shared category palette (factory.css). */
+.harbor-chip[data-category] { color: var(--cat); background: var(--cat-soft); border-color: color-mix(in srgb, var(--cat) 30%, transparent); }
 .harbor-live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--reward-pass); position: relative; }
 /* Not every check is green yet: amber, and no ping. */
 .harbor-live-dot[data-pending] { background: #FBBF24; }

@@ -21,11 +21,9 @@ export default function ValidationMatrix({ summary }: { summary: FactoryEvidence
       <ul className="ui-stagger" style={{ listStyle: 'none', margin: 0, padding: '4px 0' }}>
         {buildChecks(summary).map((check) => (
           <li key={check.label} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, padding: '10px 16px' }}>
-            {check.isPassing === null
-              ? <CircleDashed size={16} className="fx-faint" aria-hidden style={{ marginTop: 2 }} />
-              : check.isPassing
-                ? <CheckCircle2 size={16} style={{ color: 'var(--fx-success)', marginTop: 2 }} aria-hidden />
-                : <XCircle size={16} style={{ color: 'var(--fx-danger)', marginTop: 2 }} aria-hidden />}
+            <span className="fx-status-icon" data-tone={check.isPassing === null ? undefined : check.isPassing ? 'success' : 'danger'} aria-hidden>
+              {check.isPassing === null ? <CircleDashed size={15} /> : check.isPassing ? <CheckCircle2 size={15} /> : <XCircle size={15} />}
+            </span>
             <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ fontWeight: 500 }}>{check.label}</div>
               <div className="fx-muted" style={{ fontSize: 'var(--fx-text-sm)' }}>{check.detail}</div>
