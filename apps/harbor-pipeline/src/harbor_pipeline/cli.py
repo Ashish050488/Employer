@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .config import (
+    PIPELINE_ROOT,
     DEFAULT_EVIDENCE_DIR,
     DEFAULT_FOUNDATION,
     DEFAULT_TASKS_DIR,
@@ -177,7 +178,18 @@ def run_all(args: argparse.Namespace) -> int:
     return 0 if validation_ok(evidence) else 1
 
 
+def load_environment_file() -> None:
+    """Load API keys from the git-ignored `.env` next to the pipeline, if present.
+
+    Variables already set in the shell win, so a key can still be overridden per run.
+    """
+    from dotenv import load_dotenv
+
+    load_dotenv(PIPELINE_ROOT / ".env", override=False)
+
+
 def main(argv: list[str] | None = None) -> int:
+    load_environment_file()
     args = build_parser().parse_args(argv)
 
     if args.command == "init-base":
