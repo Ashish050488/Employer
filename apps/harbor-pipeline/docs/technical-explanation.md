@@ -358,13 +358,18 @@ Manual fixes and failures seen during development are logged in
 | --- | --- |
 | **Harbor 0.25.0** (`harbor` on PyPI, github.com/harbor-framework/harbor) | Task schema validation, linting, `harbor run` with `nop`/`oracle` agents |
 | **Docker** Engine + `docker compose` | Builds task environments and runs every Harbor trial. Also packages the pipeline |
-| **pytest** (8.4.1 in task images; venv version from `requirements.txt` on the host) | Click's test runner. Feature, regression and mutation grading |
+| **pytest** | Click's test runner. Feature, regression and mutation grading |
 | **git** (clone, worktree, diff, apply) | Pinning, isolation, patch generation, oracle application |
 | **Python 3.12**, `httpx`, `pydantic`, `toml`, `tomllib` | Pipeline runtime and HTTP client |
 | **Google Gemini API** (default `gemini-2.5-flash`; any Gemini/Gemma model via `HARBOR_GEMINI_MODEL`) | LLM feature proposal, implementation and tests in `llm`/`auto` mode |
 | **OpenAI-compatible API** (default `gpt-4o-mini`; any model via `HARBOR_OPENAI_MODEL` and `OPENAI_BASE_URL`) | Alternative LLM provider |
-| **Claude Code** (Anthropic's CLI coding agent, Claude models) | AI coding assistant used to build the pipeline, blueprints, tests, Docker packaging and this documentation |
+| **Claude Code** (Anthropic's CLI coding agent, Claude models, including parallel sub-agents) | AI coding assistant used to build the pipeline, blueprints, tests, service, dashboard, Docker packaging and this documentation |
 | **pallets/click 8.5.1** (BSD-3-Clause) | Target repository. Its licence is recorded in every `task.toml` |
-| **Next.js** frontend (`apps/frontend`, route `/harbor`) | Renders `evidence/evidence.json` and the task list for the demo |
+| **pytest 8.4.1** everywhere | The host venv and the task images use the same pinned version |
+| **FastAPI**, **uvicorn**, **aiosqlite**, **orjson**, **httptools**, **pydantic-settings** | Factory HTTP service: run queue, live SSE log streaming, SQLite run history (`src/harbor_pipeline/service/`) |
+| **Locust** | Load test of the service at 100 / 250 / 500 / 1000 / 2000 concurrent users (`load-tests/`) |
+| **REA (reverse-engineer-anything) CLI 6.10.1** | Release-exposure audit of the built dashboard and service (`docs/security-release-audit.md`) |
+| **Playwright** with Chromium | Real-browser checks of every dashboard page: console errors, failed requests, layout at desktop and mobile sizes. The scripts were run locally and are not part of the repository |
+| **Next.js 15**, **React 19**, **Tailwind CSS 4**, **Vitest** | Web dashboard (`apps/frontend`, routes `/factory` and `/harbor`) and its unit tests |
 
 If other assistants or models were used during the event, add them here before submission.
