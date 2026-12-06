@@ -38,7 +38,7 @@ os = "linux"
 
 [metadata.regression]
 selection = "all tests passing at base_commit (no sampling)"
-count = 2356
+count = 2329
 collected_on = "windows-amd64"
 python_version = "3.13.3"
 pytest_version = "8.4.1"
@@ -48,3 +48,4 @@ skipped_on_collection_host = 102
 ignore = [ "shared-verifier",]
 
 [metadata.regression.excluded]
+"27 host-only tests" = "collected on windows; tasks run on linux. Node ids with Windows path separators do not exist there (pytest exits 4, zeroing every reward) and Windows-only tests only skip there"

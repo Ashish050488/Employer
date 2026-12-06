@@ -5,7 +5,7 @@ Each mutant applies the reference solution and then breaks it in one place. A mu
 any regression test fails). Surviving mutants are listed honestly below; most are
 equivalent mutants (the change does not alter observable behaviour) or gaps in the tests.
 
-- **Run ID**: `mutate-20261205T194928Z-fceb1f`
+- **Run ID**: `mutate-20261206T071251Z-994404`
 - **Max mutants per task**: `40`
 - **Grading**: `feature tests first; regression suite only when all feature tests pass`
 - **Overall kill rate**: `0.9522` (199/209)
